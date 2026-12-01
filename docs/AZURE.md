@@ -187,7 +187,7 @@ az group delete --name rg-cnx-toolkit --yes
 |---|---|
 | `{"fout": "geen toegang"}` (403) | De hostnaam staat niet in `CNX_HOSTS`. Voer het script opnieuw uit; bij een nieuw eigen domein met `-Domein` |
 | "Te veel gebruikers tegelijk" (503) | Het maximum aantal sessies is bereikt, of je opende de pagina meer dan 20 keer in een minuut. Wacht even |
-| "Je sessie is verlopen. Herlaad de pagina." | De container sliep of werd bijgewerkt, of je was 30 minuten (10 zonder aanmelding) niet actief |
+| "Je sessie is verlopen. Herlaad de pagina." | De container werd bijgewerkt of herstart, of je deed 30 minuten (10 zonder aanmelding) niets in de pagina. Sinds 0.4.4 houdt een open pagina waarin je werkt de container wakker: zonder verkeer schaalt hij na een paar minuten naar nul en zijn de sessies weg |
 | "Geef de API-URL van new Central" bij aanmelden | Enkel `https://...arubanetworks.com` mag. Een ander domein: zet `CNX_CENTRAL_DOMEINEN` op de app |
 | "The selected region is currently not accepting new customers" | Die regio neemt nu geen nieuwe abonnementen aan. Opnieuw met een andere regio: `-Regio northeurope` (of `swedencentral`, `francecentral`, `germanywestcentral`) |
 | De eerste keer laden duurt lang | De container start (inslapen). Na enkele seconden werkt het |

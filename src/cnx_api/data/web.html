@@ -1744,6 +1744,14 @@ async function ophaalEnWacht(soort, opties, opVoortgang) {
   }
 }
 
+// ---------------------------------------------------------------- sessie levend houden
+// De sessie (en op Azure de container, die na een paar minuten zonder verkeer naar nul schaalt) zou anders verlopen
+// terwijl je in de pagina werkt zonder iets naar de server te sturen, bv. tien switches nakijken. Zolang je de
+// laatste 30 minuten iets deed in de pagina, vraagt ze elke 2 minuten de status op.
+let LAATSTE_ACTIE = Date.now();
+for (const ev of ["keydown", "pointerdown", "input", "wheel", "touchstart"]) addEventListener(ev, () => { LAATSTE_ACTIE = Date.now(); }, { passive: true, capture: true });
+setInterval(() => { if (Date.now() - LAATSTE_ACTIE < 30 * 60 * 1000) fetch("/api/status?t=" + T).catch(() => {}); }, 2 * 60 * 1000);
+
 // ---------------------------------------------------------------- start
 (async () => {
   vertaalStatisch(document.querySelector("header"));

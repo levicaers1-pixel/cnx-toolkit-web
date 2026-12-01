@@ -225,6 +225,8 @@ pilotcode.
 
 - Elke browser krijgt een eigen sessie en meldt zelf aan bij de eigen Central. De server bewaart niets: geen
   database, niets op schijf. Na 30 minuten zonder activiteit, of bij afmelden, zijn de sessie en het secret weg.
+  Zolang je in de pagina werkt (typen, klikken), houdt ze de sessie levend, ook als je een tijd niets naar de server
+  stuurt.
 - Tijdens een pilot kan de beheerder een **pilotcode** instellen: dan vraagt de app eerst die code.
 - Het tabblad Instellingen bestaat niet in de gehoste versie; importbestanden en logboeken krijg je als download.
 - Hosten op Azure (gratis binnen het maandelijkse tegoed): zie [docs/AZURE.md](docs/AZURE.md). Technische details van

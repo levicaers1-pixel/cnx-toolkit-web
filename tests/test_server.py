@@ -407,3 +407,10 @@ def test_privacy_zonder_sessie_en_tijdens_pilot(srv, monkeypatch):
     monkeypatch.setattr(web, "PILOTCODE", "")
     s, html = Browser(server, pagina=False).ruw("/")             # en de voettekst van de app
     assert b'href="/privacy"' in html
+
+
+def test_pagina_houdt_de_sessie_levend():
+    """Op Azure schaalt de container na een paar minuten zonder verkeer naar nul en zijn de sessies weg: de pagina
+    vraagt elke 2 minuten de status op, zolang de gebruiker de laatste 30 minuten iets deed."""
+    s = web.pagina("web.html")
+    assert 'fetch("/api/status?t=" + T)' in s and "30 * 60 * 1000" in s and "2 * 60 * 1000" in s

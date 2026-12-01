@@ -224,6 +224,8 @@ instance is at **[cnx.caersultancy.com](https://cnx.caersultancy.com)**; during 
 
 - Each browser gets its own session and signs in to its own Central. The server stores nothing: no database, nothing
   on disk. After 30 minutes without activity, or on sign-out, the session and the secret are gone.
+  As long as you work in the page (typing, clicking), it keeps the session alive, even when you send nothing to the
+  server for a while.
 - During a pilot the administrator can set a **pilot code**: the app then asks for that code first.
 - The Settings tab does not exist in the hosted version; import files and logs come as downloads.
 - Hosting on Azure (free within the monthly grant): see [docs/AZURE.md](docs/AZURE.md) (Dutch). Technical details of

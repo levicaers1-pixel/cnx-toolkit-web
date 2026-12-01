@@ -2,6 +2,12 @@
 
 Versienummers volgen MAJOR.MINOR.PATCH.
 
+## 0.4.4 (2026-12-01)
+
+- De sessie verliep terwijl je in de pagina werkte zonder iets naar de server te sturen (bv. tien switches nakijken in
+  Onboarden). Op Azure schaalt de container na een paar minuten zonder verkeer naar nul, en dan zijn de sessies weg.
+  De pagina vraagt nu elke 2 minuten de status op, zolang je de laatste 30 minuten iets deed in de pagina.
+
 ## 0.4.3 (2026-12-01)
 
 - Overrides controleren: profielen waarvan een switch er maar een heeft (lokaal beheer, switch-systeem, DNS, NTP, STP)

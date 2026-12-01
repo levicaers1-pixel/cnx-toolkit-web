@@ -2,7 +2,7 @@
 import os
 import sys
 
-__version__ = "0.4.3"
+__version__ = "0.4.4"
 
 
 def resource(naam):
