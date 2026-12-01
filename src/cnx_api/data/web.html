@@ -931,6 +931,14 @@ function ovrDiag(diag, open, metSwitch) {
         el("td", {}, d.profiel), el("td", { class: "mono" }, d.pad), el("td", { class: "mono" }, d.params), el("td", {}, d.antwoord || ""),
         el("td", {}, String(d.aantal || 0)), el("td", { class: "mono" }, d.sleutels || "")))))));
 }
+// Profielen die rechtstreeks op de switch staan, van een type dat de vergelijking (nog) niet kent.
+function ovrAndere(andere, metSwitch) {
+  if (!(andere || []).length) return "";
+  const st = OVR.st["andere" + (metSwitch ? "scan" : OVR.gekozen)] = OVR.st["andere" + (metSwitch ? "scan" : OVR.gekozen)] || {};
+  return el("div", { class: "blok", style: "margin-top:12px" }, el("h3", { style: "margin:0 0 4px" }, t("Andere profielen op de switch ({0})", andere.length)),
+    el("p", { class: "hint", style: "margin:0 0 8px" }, "Deze profielen staan rechtstreeks op de switch, maar de toolkit vergelijkt dit type (nog) niet met wat de switch erft. Na de import uit Classic zijn dat vaak kopieën die de instellingen van Global of de site blokkeren. Kijk ze na in Central op de scope van de switch; geef de types door om ze mee te nemen in de vergelijking en het wissen."),
+    jtabel({ st, naam: "andere-profielen", items: andere, kolommen: (metSwitch ? [{ k: "switch", label: "Switch" }] : []).concat([{ k: "type", label: "Profieltype", mono: true }, { k: "instantie", label: "Profiel", mono: true }, { k: "functie", label: "Device function" }]) }));
+}
 function ovrTechnisch(fouten, diag, metSwitch, open) {
   const f = ovrFouten(fouten);
   if (!f.length && !(diag || []).length) return "";
@@ -966,6 +974,7 @@ function ovrInhoud() {
         herteken: () => renderOvr(), naUitvoeren: async () => ovrScan(OVR.laatsteScan) }),
       rijen.length ? el("details", { class: "blok" }, el("summary", { style: "cursor:pointer" }, el("strong", {}, "Alle objecten van de scan"), el("span", { class: "hint" }, " · " + rijen.length + " rijen, met export naar CSV")),
         ovrTabel(rijen, OVR.st["scan" + OVR.deel] = OVR.st["scan" + OVR.deel] || {}, "overrides-" + OVR.deel, true)) : "",
+      ovrAndere(res.andere, true),
       ovrTechnisch(res.fouten, res.diagnose, true, !res.rijen.length));
     return wrap;
   }
@@ -990,6 +999,7 @@ function ovrInhoud() {
     wisPaneel({ kandidaten: rijen, st: (OVR.wis = OVR.wis || {})[sleutel + OVR.deel] = (OVR.wis[sleutel + OVR.deel] || {}),
       herteken: () => renderOvr(), naUitvoeren: async () => { delete OVR.cache[sleutel]; renderOvr(); } }),
     rijen.length ? el("div", { style: "margin-top:12px" }, el("h3", { style: "margin:0 0 6px" }, "Alles wat lokaal op de switch staat"), ovrTabel(rijen, OVR.st[sleutel + OVR.deel] = OVR.st[sleutel + OVR.deel] || {}, (x.deviceName || s) + "-overrides-" + OVR.deel, false)) : "",
+    ovrAndere(r.andere, false),
     ovrTechnisch(r.fouten, r.diagnose, false, !r.rijen.length),
     el("details", { style: "margin-top:12px" }, el("summary", { style: "cursor:pointer" }, "Wat betekenen de woorden?"), ovrUitleg()));
 }
@@ -1006,17 +1016,18 @@ function wisPaneel(ctx) {
   const st = ctx.st, plan = st.plan, res = st.werk;
   st.sel = st.sel || new Map(); st.toon = st.toon || new Set(["gelijk"]);
   const sleutel = r => r.serial + "|" + r.profiel + "|" + r.object;
-  const nooit = ["Firmwarebeleid", "Systeeminfo (hostname)", "Beheerinterface", "Lokaal beheer"];   // hostname, beheer-IP: nooit wissen
+  const nooit = ["Firmwarebeleid", "Systeeminfo (hostname)", "Beheerinterface"];   // hostname, beheer-IP: nooit wissen
+  const beschermd_ = r => nooit.includes(r.profiel) || (r.profiel === "Lokaal beheer" && r.status === "enkel lokaal");   // zonder beheertoegang
   const uniek = new Map();
   for (const r of ctx.kandidaten) {
-    if (nooit.includes(r.profiel) || !WIS_STATUS[r.status]) continue;
+    if (beschermd_(r) || !WIS_STATUS[r.status]) continue;
     const k = sleutel(r), x = uniek.get(k) || Object.assign({}, r, { velden: [] });
     if (r.status === "verschilt") { x.status = "verschilt"; if (r.veld) x.velden.push(r.veld + ": " + r.lokaal + " → " + r.geerfd); }
     uniek.set(k, x);
   }
   const alle = [...uniek.values()];
-  const beschermd = new Set(ctx.kandidaten.filter(r => nooit.includes(r.profiel) && WIS_STATUS[r.status]).map(sleutel)).size;
-  if (!alle.length && !res) return beschermd ? el("p", { class: "hint" }, beschermd + " objecten in profielen die de toolkit nooit wist (hostname, beheerinterface, lokaal beheer, firmware): pas die aan in Central zelf.") : "";
+  const beschermd = new Set(ctx.kandidaten.filter(r => beschermd_(r) && WIS_STATUS[r.status]).map(sleutel)).size;
+  if (!alle.length && !res) return beschermd ? el("p", { class: "hint" }, beschermd + " objecten die de toolkit nooit wist (hostname, beheerinterface, firmware, en lokaal beheer dat nergens hoger staat): pas die aan in Central zelf.") : "";
   const aantal = s => alle.filter(r => r.status === s).length;
   const lijst = alle.filter(r => st.toon.has(r.status));
   const isGekozen = r => st.sel.has(sleutel(r)) ? st.sel.get(sleutel(r)) : r.status === "gelijk";
@@ -1025,10 +1036,10 @@ function wisPaneel(ctx) {
   const zet = (rs, aan) => { rs.forEach(r => st.sel.set(sleutel(r), aan)); st.plan = null; ctx.herteken(); };
   const bezig = () => st.bezig ? el("div", { class: "banner info" }, el("span", {}, st.bezig), st.vg && st.vg.totaal ? el("progress", { max: st.vg.totaal, value: st.vg.gedaan, style: "flex:1;min-width:120px" }) : null) : "";
   const blok = el("div", { class: "blok" }, el("h3", {}, "Overrides wissen",
-      ib("Wissen haalt het object lokaal van de switch. Overbodig: de switch erft dezelfde waarde, er verandert niets. Afwijkend: de switch neemt de waarde over die hij van hoger erft, de werking verandert. Alleen op deze switch: het object verdwijnt. Hostname, beheerinterface, lokaal beheer en firmwarebeleid worden nooit gewist.")),
+      ib("Wissen haalt het object lokaal van de switch. Overbodig: de switch erft dezelfde waarde, er verandert niets. Afwijkend: de switch neemt de waarde over die hij van hoger erft, de werking verandert. Alleen op deze switch: het object verdwijnt. Hostname, beheerinterface en firmwarebeleid worden nooit gewist; lokaal beheer enkel als het ook hoger staat.")),
     el("p", { class: "hint", style: "margin:2px 0 10px" }, alle.length + " lokale objecten op " + switches + " switch" + (switches === 1 ? "" : "es") +
       " kunnen gewist worden. Kies welke statussen je wil zien en vink aan wat weg mag. Eerst zie je een plan; er wordt pas gewist als je op Echt wissen klikt."
-      + (beschermd ? " " + beschermd + " objecten in hostname, beheerinterface, lokaal beheer en firmware staan hier niet: die wist de toolkit nooit." : "")));
+      + (beschermd ? " " + beschermd + " objecten in hostname, beheerinterface, firmware en lokaal beheer dat nergens hoger staat, staan hier niet: die wist de toolkit nooit." : "")));
   if (alle.length && !res) {
     blok.append(el("div", { class: "row", style: "margin-bottom:10px;flex-wrap:wrap" }, el("span", { class: "hint" }, "Toon:"),
       ...Object.entries(WIS_STATUS).map(([s, [cls, kort]]) => el("label", { class: "row", style: "gap:6px;cursor:pointer" },

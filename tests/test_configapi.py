@@ -132,3 +132,17 @@ def test_overrides_wissen_verschilt_en_enkel_lokaal(server, central, monkeypatch
     na = json.loads(vraag(server + "/api/web/sw/afwijkingen?serial=SG00TEST01")[1])
     over = {x["object"] for x in na["rijen"] if x["profiel"] == "VLAN's"}
     assert "10" not in over and "999" not in over and "120" in over
+
+
+def test_andere_profielen_op_de_switch(central):
+    r = configapi.afwijkingen("SG00TEST01")
+    assert r["andere"] == [{"type": "system-administration", "instantie": "profile-SG00TEST01", "functie": "ACCESS_SWITCH"}]   # local-management kent de toolkit
+    lok = [x for x in r["rijen"] if x["profiel"] == "Lokaal beheer"]
+    assert lok and lok[0]["status"] == "enkel lokaal"                 # niet meer "per switch (normaal)"
+    scan = configapi.afwijkingen_scan(["SG00TEST01"])
+    assert scan["andere"][0]["switch"] == "SITE01-SW01" and scan["andere"][0]["type"] == "system-administration"
+
+
+def test_lokaal_beheer_dat_nergens_hoger_staat_wordt_niet_gewist(central):
+    p = configapi.wis_plan([{"serial": "SG00TEST01", "profiel": "Lokaal beheer", "object": "lokaal-SG00TEST01", "status": "enkel lokaal"}])
+    assert p["acties"] == [] and "beheertoegang" in p["geweigerd"][0]

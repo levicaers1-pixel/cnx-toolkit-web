@@ -2,6 +2,13 @@
 
 Versienummers volgen MAJOR.MINOR.PATCH.
 
+## 0.4.2 (2026-12-01)
+
+- Overrides controleren: nieuwe lijst **Andere profielen op de switch** met elk profiel dat rechtstreeks aan de switch
+  toegewezen is, van een type dat de vergelijking niet kent (zoals System Administration na de import uit Classic).
+- Lokaal beheer (local-management) is een gewone override: vergeleken met wat de switch erft en te wissen. Staat het
+  nergens hoger, dan wist de toolkit het niet (anders verliest de switch zijn beheertoegang).
+
 ## 0.4.1 (2026-11-26)
 
 - Aanmelden met een API-client voor HPE GreenLake Platform: met de workspace-ID haalt de toolkit het token voor Central

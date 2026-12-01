@@ -85,6 +85,11 @@ def _config(method, pad, p):
         if p.get("scope-id") == "g10":        # device group ACCESS: eigen hostnameprofiel, wint van Global
             return Antwoord(200, {"config-assignment": [{"profile-type": "system-info", "profile-instance": "ORG_Hostname",
                                                          "device-function": "ALL", "scope-id": "g10"}]})
+        if p.get("scope-id") == "d1":         # een type dat de vergelijking niet kent, rechtstreeks op de switch
+            return Antwoord(200, {"config-assignment": [{"profile-type": "system-administration", "profile-instance": "profile-SG00TEST01",
+                                                         "device-function": "ACCESS_SWITCH", "scope-id": "d1"},
+                                                        {"profile-type": "local-management", "profile-instance": "lokaal-SG00TEST01",
+                                                         "device-function": "ACCESS_SWITCH", "scope-id": "d1"}]})
         if p.get("scope-id") == "d3":         # switch uit Classic: de import wijst zijn eigen profiel toe op de switch
             return Antwoord(200, {"config-assignment": [{"profile-type": "system-info", "profile-instance": "sys-system-info-profile",
                                                          "device-function": "ACCESS_SWITCH", "scope-id": "d3"}]})
@@ -99,6 +104,10 @@ def _config(method, pad, p):
         if p.get("scope-id") == "d9":         # gateway: eigen profiel op het toestel
             return Antwoord(200, {"profile": [{"name": "sys-system-info-profile", "hostname": "GW-SITE01-01"}]})
         return Antwoord(200, {"profile": [{"name": "campus-access-sys"}, {"name": "lab-profiel"}]})
+    if pad == CFG + "/local-management":
+        if p.get("scope-id") == "d1" and p.get("device-function") == "ACCESS_SWITCH":   # Classic-import, staat nergens hoger
+            return Antwoord(200, {"profile": [{"name": "lokaal-SG00TEST01", "ssh": {"enable": True}}]})
+        return Antwoord(404, {"errorCode": "ERR_CN003", "message": "Not found"})
     if pad == CFG + "/mgmt-interfaces":
         return Antwoord(200, {"profile": [{"name": "mgmt"}]})
         return Antwoord(200, {"config-assignment": []})

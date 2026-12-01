@@ -212,7 +212,12 @@ def _id(item, sleutel, i):
 # ---------------------------------------------------------------- afwijkingen: lokaal op de switch tegenover geerfd
 
 # Profielen waar een lokale waarde per switch normaal is.
-PER_SWITCH = {"Systeeminfo (hostname)", "Beheerinterface", "Lokaal beheer"}
+PER_SWITCH = {"Systeeminfo (hostname)", "Beheerinterface"}
+# Lokaal beheer (local-management: SSH, console, web-UI, AAA voor beheerders; in de UI wellicht System Administration)
+# hoort volgens de VSG op Global. De import uit Classic zet het per switch: dan is het een gewone override. Staat het
+# nergens hoger, dan wist de toolkit het niet: de switch zou zijn beheertoegang verliezen.
+NIET_ALS_ENKEL_LOKAAL = {"Lokaal beheer"}
+BEKENDE_TYPES = {p[1] for p in PROFIELEN}
 PER_SWITCH_ALIAS = re.compile(r"^sys_vlan_ipv4_\d+$")
 OUDERS = ["Device group", "Site", "Site collection", "Global"]      # van dichtstbij naar verst
 
@@ -305,7 +310,30 @@ def afwijkingen(serial, device_function=None, cache=None):
                 rijen.append(dict(basis, status="verschilt", van=van, veld=kort, lokaal=_tekst(fl.get(v)), geerfd=_tekst(fg.get(v))))
     diagnose = [cache[("__diag__", p[1], sw["scope"], df)] for p in PROFIELEN
                 if not p[4] and ("__diag__", p[1], sw["scope"], df) in cache]
-    return {"switch": sw, "rijen": rijen, "fouten": fouten, "device_function": df, "diagnose": diagnose}
+    andere = andere_profielen(sw["scope"])
+    if isinstance(andere, str):
+        fouten.append(_("andere profielen op de switch: {fout}", fout=andere))
+        andere = []
+    return {"switch": sw, "rijen": rijen, "fouten": fouten, "device_function": df, "diagnose": diagnose, "andere": andere}
+
+
+def andere_profielen(scope_id):
+    """Profielen die rechtstreeks op de scope van de switch toegewezen zijn, van een type dat de vergelijking niet kent
+    (config-assignments met de scope-id van de switch). Zo blijft niets onzichtbaar. Geeft een lijst, of de fout."""
+    try:
+        lst = (_haal_of_leeg(f"{CFG}/config-assignments", {"scope-id": scope_id}) or {}).get("config-assignment") or []
+    except ApiFout as e:
+        return f"{e.status} {e.melding}"
+    uit, gezien = [], set()
+    for x in lst:
+        if not isinstance(x, dict) or x.get("scope-id") not in (None, "", scope_id):
+            continue
+        typ, inst = str(x.get("profile-type") or ""), str(x.get("profile-instance") or "")
+        if not typ or typ in BEKENDE_TYPES or (typ, inst) in gezien:
+            continue
+        gezien.add((typ, inst))
+        uit.append({"type": typ, "instantie": inst, "functie": str(x.get("device-function") or "")})
+    return sorted(uit, key=lambda x: (x["type"], x["instantie"]))
 
 
 def override_switches():
@@ -334,7 +362,7 @@ def afwijkingen_scan(serials=None, device_function=None, voortgang=lambda *a: No
     voortgang(0, 1, _("switches en scopes lezen"))
     _scopes, inv = _switch_scopes(cache)
     lijst = [s for s in (serials or sorted(inv, key=lambda x: inv[x].get("deviceName") or x)) if s in inv]
-    rijen, fouten, diagnose = [], [], []
+    rijen, fouten, diagnose, andere = [], [], [], []
     for i, s in enumerate(lijst, 1):
         voortgang(i - 1, len(lijst), inv[s].get("deviceName") or s)
         try:
@@ -342,10 +370,11 @@ def afwijkingen_scan(serials=None, device_function=None, voortgang=lambda *a: No
             rijen += r["rijen"]
             fouten += [f"{r['switch']['naam']}: {f}" for f in r["fouten"]]
             diagnose += [dict(x, switch=r["switch"]["naam"]) for x in r["diagnose"]]
+            andere += [dict(x, switch=r["switch"]["naam"], serial=s) for x in r.get("andere", [])]
         except ApiFout as e:
             fouten.append(f"{s}: {e.melding}")
     voortgang(len(lijst), len(lijst), _("klaar"))
-    return {"rijen": rijen, "fouten": fouten, "diagnose": diagnose, "switches": len(lijst),
+    return {"rijen": rijen, "fouten": fouten, "diagnose": diagnose, "andere": andere, "switches": len(lijst),
             "tijd": datetime.datetime.now().isoformat(timespec="seconds")}
 
 
@@ -572,6 +601,8 @@ def wis_plan(items, device_function=None, voortgang=lambda *a: None):
             naam, wil, nu = r["switch"]["naam"], verwacht[(serial, p, o)], status.get((p, o))
             if p not in WISBAAR:
                 geweigerd.append(_("{naam} {profiel} {object}: dit profiel wist de toolkit niet", naam=naam, profiel=p, object=o))
+            elif p in NIET_ALS_ENKEL_LOKAAL and wil == "enkel lokaal":
+                geweigerd.append(_("{naam} {profiel} {object}: staat nergens hoger; wissen zou de beheertoegang van de switch weghalen", naam=naam, profiel=p, object=o))
             elif wil not in WIS_GEVOLG:
                 geweigerd.append(_("{naam} {profiel} {object}: status '{status}' wist de toolkit niet", naam=naam, profiel=p, object=o, status=wil))
             elif nu != wil:

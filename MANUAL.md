@@ -87,9 +87,17 @@ Global.
 Central that each object still has the same status (anything that changed in the meantime drops out) and shows the
 effect per object. Only **Really remove** removes anything. If objects in the plan change the switch, you type DELETE
 to confirm. Central refuses to remove an object that is still in use (e.g. a VLAN on a port); the result shows it as
-"in use, not removed". After removal the toolkit checks that the object is gone. System info, management interface,
-local management and firmware policy are never removed. With **Download log** you keep a record of what happened; the
-local app also writes it to `cnx-web/overrides-wissen-log-<time>.json`.
+"in use, not removed". After removal the toolkit checks that the object is gone. System info, management interface
+and firmware policy are never removed. Local management (SSH, console, web UI and AAA for administrators; probably
+System Administration in the UI) is an ordinary override like the others: after the import from Classic it is often
+set per switch, while according to the VSG it belongs on Global. If it is not set higher up, the toolkit does not
+remove it, because the switch would lose its management access. With **Download log** you keep a record of what
+happened; the local app also writes it to `cnx-web/overrides-wissen-log-<time>.json`.
+
+**Other profiles on the switch.** The comparison knows a fixed list of profile types. In addition the toolkit reads
+which profiles are assigned directly to the switch; a type it does not compare (e.g. after the import from Classic) is
+listed under *Other profiles on the switch*, with the type and name as Central uses them. Check them in Central at the
+scope of the switch; that way nothing stays hidden.
 
 ### GreenLake Onboarding
 

@@ -87,8 +87,16 @@ Central opnieuw na of elk object nog dezelfde status heeft (wat ondertussen vera
 object het gevolg. Pas met **Echt wissen** wordt er gewist. Zitten er objecten in die de switch veranderen, dan typ je
 ter bevestiging WISSEN (in het Engels: DELETE). Een object dat nog gebruikt wordt (bv. een VLAN op een poort) weigert
 Central; dat staat als "in gebruik, niet gewist" in het resultaat. Na het wissen kijkt de toolkit na dat het object weg
-is. Systeeminfo, beheerinterface, lokaal beheer en het firmwarebeleid worden nooit gewist. Met **Logboek downloaden**
-bewaar je wat er gebeurd is; de lokale app zet het ook in `cnx-web/overrides-wissen-log-<tijd>.json`.
+is. Systeeminfo, beheerinterface en het firmwarebeleid worden nooit gewist. Lokaal beheer (SSH, console, web-UI en AAA
+voor beheerders; vermoedelijk System Administration in de UI) is een gewone override zoals de andere: na de import uit
+Classic staat het vaak per switch, terwijl het volgens de VSG op Global hoort. Staat het nergens hoger, dan wist de
+toolkit het niet, want dan verliest de switch zijn beheertoegang. Met **Logboek downloaden** bewaar je wat er gebeurd
+is; de lokale app zet het ook in `cnx-web/overrides-wissen-log-<tijd>.json`.
+
+**Andere profielen op de switch.** De vergelijking kent een vaste lijst van profieltypes. Daarnaast leest de toolkit
+welke profielen rechtstreeks aan de switch toegewezen zijn; een type dat hij niet vergelijkt (bv. na de import uit
+Classic), staat in de lijst *Andere profielen op de switch*, met het type en de naam zoals Central ze gebruikt. Kijk ze
+na in Central op de scope van de switch; zo blijft niets onzichtbaar.
 
 ### GreenLake Onboarding
 
