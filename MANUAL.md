@@ -91,7 +91,10 @@ to confirm. Central refuses to remove an object that is still in use (e.g. a VLA
 and firmware policy are never removed. Local management (SSH, console, web UI and AAA for administrators; probably
 System Administration in the UI) is an ordinary override like the others: after the import from Classic it is often
 set per switch, while according to the VSG it belongs on Global. If it is not set higher up, the toolkit does not
-remove it, because the switch would lose its management access. With **Download log** you keep a record of what
+remove it, because the switch would lose its management access. Profiles a switch has only one of (local management,
+switch system, DNS, NTP, STP) are compared even when the name differs: the profile on the switch (e.g.
+`sys-local-management-profile` from the import) against the profile at the nearest scope above (e.g. the one on
+Global). *Inherits from* then shows the name of that profile in brackets. With **Download log** you keep a record of what
 happened; the local app also writes it to `cnx-web/overrides-wissen-log-<time>.json`.
 
 **Other profiles on the switch.** The comparison knows a fixed list of profile types. In addition the toolkit reads

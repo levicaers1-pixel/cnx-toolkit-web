@@ -90,7 +90,10 @@ Central; dat staat als "in gebruik, niet gewist" in het resultaat. Na het wissen
 is. Systeeminfo, beheerinterface en het firmwarebeleid worden nooit gewist. Lokaal beheer (SSH, console, web-UI en AAA
 voor beheerders; vermoedelijk System Administration in de UI) is een gewone override zoals de andere: na de import uit
 Classic staat het vaak per switch, terwijl het volgens de VSG op Global hoort. Staat het nergens hoger, dan wist de
-toolkit het niet, want dan verliest de switch zijn beheertoegang. Met **Logboek downloaden** bewaar je wat er gebeurd
+toolkit het niet, want dan verliest de switch zijn beheertoegang. Profielen waarvan een switch er maar een heeft
+(lokaal beheer, switch-systeem, DNS, NTP, STP) vergelijkt de toolkit ook als de naam verschilt: het profiel op de switch
+(bv. `sys-local-management-profile` uit de import) tegenover het profiel op de dichtstbijzijnde scope erboven (bv. dat
+op Global). Bij *erft van* staat dan de naam van dat profiel tussen haakjes. Met **Logboek downloaden** bewaar je wat er gebeurd
 is; de lokale app zet het ook in `cnx-web/overrides-wissen-log-<tijd>.json`.
 
 **Andere profielen op de switch.** De vergelijking kent een vaste lijst van profieltypes. Daarnaast leest de toolkit

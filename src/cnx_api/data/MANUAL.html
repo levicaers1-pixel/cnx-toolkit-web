@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CNX Toolkit 0.4.1</title><style>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CNX Toolkit 0.4.3</title><style>
 :root{color-scheme:light;--paper:#f4f6f9;--panel:#fff;--panel2:#f8fafc;--ink:#122033;--ink2:#2b3a4f;--muted:#5f6c7f;--line:#e2e7ee;--accent:#2457d6;--soft:#eaf0fd}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#0e131a;--panel:#161d27;--panel2:#1a2230;--ink:#e7ecf3;--ink2:#c9d2df;--muted:#93a0b4;--line:#253042;--accent:#7aa2ff;--soft:#1c2943}}
 *{box-sizing:border-box}
@@ -18,7 +18,7 @@ code{font-family:"Cascadia Mono",Consolas,monospace;font-size:.88em;background:v
 pre{background:var(--panel2);border:1px solid var(--line);padding:14px 16px;border-radius:10px;overflow:auto}pre code{background:none;padding:0}
 @media (max-width:700px){main{margin:0;border-radius:0;padding:20px 16px}}
 </style></head>
-<body><main><div class="kop"><span class="logo" aria-hidden="true">CNX</span><div><strong>Manual</strong><div class="versie">CNX Toolkit, version 0.4.1</div></div></div>
+<body><main><div class="kop"><span class="logo" aria-hidden="true">CNX</span><div><strong>Manual</strong><div class="versie">CNX Toolkit, version 0.4.3</div></div></div>
 <h1 id="cnx-toolkit">CNX Toolkit</h1>
 <p>Tools to bring network devices into HPE Aruba Networking Central (new Central) and keep them tidy there: onboard
 AOS-CX switches and Mobility Gateways, clean up local overrides, and plan the move from AOS-8 to AOS-10 for access
@@ -175,7 +175,10 @@ to confirm. Central refuses to remove an object that is still in use (e.g. a VLA
 and firmware policy are never removed. Local management (SSH, console, web UI and AAA for administrators; probably
 System Administration in the UI) is an ordinary override like the others: after the import from Classic it is often
 set per switch, while according to the VSG it belongs on Global. If it is not set higher up, the toolkit does not
-remove it, because the switch would lose its management access. With <strong>Download log</strong> you keep a record of what
+remove it, because the switch would lose its management access. Profiles a switch has only one of (local management,
+switch system, DNS, NTP, STP) are compared even when the name differs: the profile on the switch (e.g.
+<code>sys-local-management-profile</code> from the import) against the profile at the nearest scope above (e.g. the one on
+Global). <em>Inherits from</em> then shows the name of that profile in brackets. With <strong>Download log</strong> you keep a record of what
 happened; the local app also writes it to <code>cnx-web/overrides-wissen-log-&lt;time&gt;.json</code>.</p>
 <p><strong>Other profiles on the switch.</strong> The comparison knows a fixed list of profile types. In addition the toolkit reads
 which profiles are assigned directly to the switch; a type it does not compare (e.g. after the import from Classic) is

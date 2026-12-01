@@ -2,6 +2,13 @@
 
 Versienummers volgen MAJOR.MINOR.PATCH.
 
+## 0.4.3 (2026-12-01)
+
+- Overrides controleren: profielen waarvan een switch er maar een heeft (lokaal beheer, switch-systeem, DNS, NTP, STP)
+  worden vergeleken met het profiel op de scope erboven, ook als de naam verschilt. Zo staat bv.
+  `sys-local-management-profile` uit de import niet meer als "alleen op deze switch", maar als overbodig of afwijkend
+  tegenover het profiel op Global, en kan het gewist worden.
+
 ## 0.4.2 (2026-12-01)
 
 - Overrides controleren: nieuwe lijst **Andere profielen op de switch** met elk profiel dat rechtstreeks aan de switch

@@ -138,11 +138,21 @@ def test_andere_profielen_op_de_switch(central):
     r = configapi.afwijkingen("SG00TEST01")
     assert r["andere"] == [{"type": "system-administration", "instantie": "profile-SG00TEST01", "functie": "ACCESS_SWITCH"}]   # local-management kent de toolkit
     lok = [x for x in r["rijen"] if x["profiel"] == "Lokaal beheer"]
-    assert lok and lok[0]["status"] == "enkel lokaal"                 # niet meer "per switch (normaal)"
+    assert lok == [dict(lok[0], status="gelijk")] and lok[0]["van"] == "Global Global (GLB-SYSADMIN)"   # andere naam, zelfde inhoud
     scan = configapi.afwijkingen_scan(["SG00TEST01"])
     assert scan["andere"][0]["switch"] == "SITE01-SW01" and scan["andere"][0]["type"] == "system-administration"
 
 
-def test_lokaal_beheer_dat_nergens_hoger_staat_wordt_niet_gewist(central):
+def test_lokaal_beheer_overschrijft_global_met_een_andere_naam(central, monkeypatch):
+    monkeypatch.setattr(nep_central, "LOKAAL_BEHEER_GLOBAL", {"name": "GLB-SYSADMIN", "ssh": {"enable": False}})
+    lok = [x for x in configapi.afwijkingen("SG00TEST01")["rijen"] if x["profiel"] == "Lokaal beheer"]
+    assert [(x["status"], x["veld"], x["lokaal"], x["geerfd"]) for x in lok] == [("verschilt", "ssh.enable", "true", "false")]
+    p = configapi.wis_plan([{"serial": "SG00TEST01", "profiel": "Lokaal beheer", "object": "lokaal-SG00TEST01", "status": "verschilt"}])
+    assert len(p["acties"]) == 1 and p["acties"][0]["van"] == "Global Global (GLB-SYSADMIN)"
+
+
+def test_lokaal_beheer_dat_nergens_hoger_staat_wordt_niet_gewist(central, monkeypatch):
+    monkeypatch.setattr(nep_central, "LOKAAL_BEHEER_GLOBAL", None)
+    assert [x["status"] for x in configapi.afwijkingen("SG00TEST01")["rijen"] if x["profiel"] == "Lokaal beheer"] == ["enkel lokaal"]
     p = configapi.wis_plan([{"serial": "SG00TEST01", "profiel": "Lokaal beheer", "object": "lokaal-SG00TEST01", "status": "enkel lokaal"}])
     assert p["acties"] == [] and "beheertoegang" in p["geweigerd"][0]

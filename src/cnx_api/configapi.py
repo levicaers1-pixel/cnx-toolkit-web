@@ -218,6 +218,10 @@ PER_SWITCH = {"Systeeminfo (hostname)", "Beheerinterface"}
 # nergens hoger, dan wist de toolkit het niet: de switch zou zijn beheertoegang verliezen.
 NIET_ALS_ENKEL_LOKAAL = {"Lokaal beheer"}
 BEKENDE_TYPES = {p[1] for p in PROFIELEN}
+# Profielen waarvan een switch er maar een heeft (atomisch volgens de VSG): het profiel op de switch vervangt dat van
+# hoger, ook met een andere naam (bv. sys-local-management-profile uit de import tegenover het profiel op Global).
+# Vergelijk dan met het enige profiel op de dichtstbijzijnde scope erboven, zonder de naam.
+ATOMISCH = {"Switch-systeem", "DNS", "NTP", "STP", "Lokaal beheer"}
 PER_SWITCH_ALIAS = re.compile(r"^sys_vlan_ipv4_\d+$")
 OUDERS = ["Device group", "Site", "Site collection", "Global"]      # van dichtstbij naar verst
 
@@ -287,7 +291,7 @@ def afwijkingen(serial, device_function=None, cache=None):
             continue
         for obj, waarde in lokaal.items():
             basis = dict(sw, profiel=naam, object=obj)
-            geerfd, van = None, ""
+            geerfd, van, andere_naam = None, "", False
             for t in OUDERS:
                 s = ouders.get(t)
                 if not s:
@@ -296,12 +300,20 @@ def afwijkingen(serial, device_function=None, cache=None):
                 if obj in o:
                     geerfd, van = o[obj], f"{t} {s['naam']}"
                     break
+                echte = [k for k in o if k != "__fout__"]
+                if naam in ATOMISCH and len(echte) == 1:
+                    geerfd, van, andere_naam = o[echte[0]], f"{t} {s['naam']} ({echte[0]})", True
+                    break
             normaal = naam in PER_SWITCH or (naam == "Aliassen" and PER_SWITCH_ALIAS.match(obj))
             if geerfd is None:
                 rijen.append(dict(basis, status="per switch" if normaal else "enkel lokaal", van="", veld="",
                                   lokaal=waarde_samenvatting(waarde), geerfd=""))
                 continue
             fl, fg = plat(waarde), plat(geerfd)
+            if andere_naam:                                   # de naam verschilt altijd: niet meetellen
+                for f in (fl, fg):
+                    for v in [v for v in f if v in SLEUTELS]:
+                        f.pop(v)
             verschil = [v for v in sorted(set(fl) | set(fg)) if _tekst(fl.get(v)) != _tekst(fg.get(v))]
             if not verschil:
                 rijen.append(dict(basis, status="gelijk", van=van, veld="", lokaal=waarde_samenvatting(waarde), geerfd="(zelfde)"))

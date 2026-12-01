@@ -39,6 +39,7 @@ CLIENTS = [{"clientConnectionType": "Wireless", "wlanName": "CORP", "connectedDe
           [{"clientConnectionType": "Wired", "connectedDeviceSerial": "SG00TEST01", "macAddress": "11:11:11:11:11:99"}]
 POORT_WIJZIGING = {}   # (serial, poort) -> velden die anders zijn (voor een tweede snapshot)
 HOSTNAMES = {}         # scope-id van een AP -> hostname uit het System-info-profiel
+LOKAAL_BEHEER_GLOBAL = {"name": "GLB-SYSADMIN", "ssh": {"enable": True}}
 AANROEPEN = []
 GEWIST = set()        # (scope-id, profiel-pad, sleutel) van lokaal gewiste objecten
 
@@ -105,8 +106,10 @@ def _config(method, pad, p):
             return Antwoord(200, {"profile": [{"name": "sys-system-info-profile", "hostname": "GW-SITE01-01"}]})
         return Antwoord(200, {"profile": [{"name": "campus-access-sys"}, {"name": "lab-profiel"}]})
     if pad == CFG + "/local-management":
-        if p.get("scope-id") == "d1" and p.get("device-function") == "ACCESS_SWITCH":   # Classic-import, staat nergens hoger
+        if p.get("scope-id") == "d1" and p.get("device-function") == "ACCESS_SWITCH":   # Classic-import op de switch
             return Antwoord(200, {"profile": [{"name": "lokaal-SG00TEST01", "ssh": {"enable": True}}]})
+        if p.get("scope-id") == "g1" and LOKAAL_BEHEER_GLOBAL:   # het profiel op Global, met een andere naam
+            return Antwoord(200, {"profile": [dict(LOKAAL_BEHEER_GLOBAL)]})
         return Antwoord(404, {"errorCode": "ERR_CN003", "message": "Not found"})
     if pad == CFG + "/mgmt-interfaces":
         return Antwoord(200, {"profile": [{"name": "mgmt"}]})
