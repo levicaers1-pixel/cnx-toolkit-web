@@ -47,6 +47,8 @@ def _handleiding(bron, doel, taal, titel, versie_woord):
     # Links naar andere bestanden in de repository (README, docs/...) werken niet in de app: naar GitHub, in een nieuw tabblad.
     body = re.sub(r'href="((?:docs/)?[A-Za-z0-9_.-]+\.md)(#[^"]*)?"',
                   lambda m: f'href="{GITHUB}/blob/main/{m.group(1)}{m.group(2) or ""}" target="_blank" rel="noopener"', body)
+    body = re.sub(r'href="(docs/[A-Za-z0-9_/.-]+\.xlsx)"',          # werkmappen: rechtstreeks downloaden van GitHub
+                  lambda m: f'href="{GITHUB}/raw/main/{m.group(1)}" target="_blank" rel="noopener"', body)
     body = re.sub(r'href="(https?://[^"]+)"(?! target)', lambda m: f'href="{m.group(1)}" target="_blank" rel="noopener"', body)
     html = (f"<!DOCTYPE html><html lang=\"{taal}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
             f"<title>CNX Toolkit {__version__}</title><style>{LEESMIJ_STIJL}</style></head>\n<body><main>"

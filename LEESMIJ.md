@@ -62,6 +62,11 @@ Voor switches en Mobility Gateways. Drie schermen, zonder klantconfig:
    Configuration > Library > Named Objects > Aliases > Bulk upload, en kijk daarna een toestel na. In de lokale app
    staat ook een kopie in `cnx-web/onboarding`.
 
+**Zonder de toolkit.** Hetzelfde importbestand maak je ook in Excel met de werkmap
+[docs/sjablonen/CNX-bulk-aliassen.xlsx](docs/sjablonen/CNX-bulk-aliassen.xlsx): een rij per switch, een controle per rij
+(dubbels, IP zonder prefix, ongeldige hostname), en het volledige bestand om naar Kladblok te kopiëren. De uitleg staat
+in de werkmap zelf.
+
 ### Overrides controleren
 
 - **Links** filter je de switches op device group en site, en scan je de getoonde (of aangevinkte) switches. Na de

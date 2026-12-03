@@ -2,6 +2,11 @@
 
 Versienummers volgen MAJOR.MINOR.PATCH.
 
+## Nog niet uitgebracht
+
+- Werkmap `docs/sjablonen/CNX-bulk-aliassen.xlsx` (en `build/maak_werkmap.py`): het bulk-importbestand voor beheer-IP
+  en hostname per switch zonder de toolkit maken, met controle per rij.
+
 ## 0.4.4 (2026-12-01)
 
 - De sessie verliep terwijl je in de pagina werkte zonder iets naar de server te sturen (bv. tien switches nakijken in

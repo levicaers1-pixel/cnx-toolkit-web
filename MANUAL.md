@@ -62,6 +62,11 @@ For switches and Mobility Gateways. Three screens, no customer config needed:
    Configuration > Library > Named Objects > Aliases > Bulk upload, then check a device. The local app also keeps a copy
    in `cnx-web/onboarding`.
 
+**Without the toolkit.** You can also build the same import file in Excel with the workbook
+[docs/sjablonen/CNX-bulk-aliassen.xlsx](docs/sjablonen/CNX-bulk-aliassen.xlsx) (Dutch): one row per switch, a check per
+row (duplicates, IP without prefix, invalid hostname), and the complete file to copy into Notepad. The workbook explains
+itself.
+
 ### Check overrides
 
 - **On the left** you filter the switches by device group and site, and scan the shown (or selected) switches. After
