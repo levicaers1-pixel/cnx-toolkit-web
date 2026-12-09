@@ -38,6 +38,8 @@ See [docs/WEBAPP.md](docs/WEBAPP.md) for the design.
 - **GreenLake Onboarding**: add new devices to GreenLake, assign them to Central and a subscription, and in Central to a
   site, device group and device function, in one run (plan first, with a GreenLake dry run). Not yet tested against a
   real GreenLake.
+- **Wireless-config**: translate the running-config of AOS-8 Instant APs into a proposal for new Central (WLANs, Named
+  VLANs, roles, RADIUS, MPSK, captive portals), with the secrets to re-enter and what is not translated. Read-only.
 - **Voor/na-controle**: take a read-only snapshot of device status, port status and neighbours, and client counts per
   SSID and AP before and after a change, and see what went down or dropped. Snapshots stay in the browser.
 

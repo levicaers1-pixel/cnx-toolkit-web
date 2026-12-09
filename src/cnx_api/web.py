@@ -27,6 +27,7 @@ from . import monitor
 from . import snapshot
 from . import apafwerking
 from . import glponboard
+from . import iapconfig
 
 POORT = int(os.environ.get("CNX_WEB_POORT", "8766"))
 MAX_BODY = 50 * 1024 * 1024
@@ -788,6 +789,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._monitor(lambda: {"id": start_ophaling(self.sessie, body.get("soort", ""), opties).id})
         if u.path.startswith("/api/web/glp/"):
             return self._glp(u.path, body)
+        if u.path == "/api/web/iap/vertaal":
+            try:
+                res = iapconfig.vertaal(body.get("tekst"), self._klok())      # de browser houdt het resultaat; de server niets
+                res["rapport"] = iapconfig.rapport_html(res)
+                return self._json(res)
+            except iapconfig.Fout as e:
+                return self._json({"fout": str(e)}, 400)
         if u.path == "/api/web/snapshot/vergelijk":
             try:
                 return self._json(snapshot.vergelijk(body.get("voor"), body.get("na")))   # de browser bewaart de snapshots

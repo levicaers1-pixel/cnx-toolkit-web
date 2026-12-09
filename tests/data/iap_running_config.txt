@@ -1,0 +1,259 @@
+##################### Troubleshooting session for AP: 00:11:22:33:44:01 #####################
+=== Troubleshooting session started ===
+
+
+===================================
+Output Time: 2026-12-09 09:18:29 UTC
+
+
+Command show running-config takes few minutes to execute.
+
+
+===================================
+Output Time: 2026-12-09 09:18:29 UTC
+
+
+COMMAND=show running-config
+version 8.10.0.0-8.10.0
+virtual-controller-country BE
+virtual-controller-key 0000000000000000000000000000000000000000000000000000
+name VC-Demo
+terminal-access
+ntp-server 0.be.pool.ntp.org
+clock timezone Brussels 01 00
+clock summer-time CEST recurring last sunday march 00:00 last sunday october 03:00
+rf-band all
+report-rssi-to-central unassociated-and-associated-clients
+
+allow-new-aps
+
+allowed-ap 00:11:22:33:44:01
+allowed-ap 00:11:22:33:44:02
+allowed-ap 00:11:22:33:44:03
+allowed-ap 00:11:22:33:44:04
+
+
+
+arm
+ wide-bands 5ghz,6ghz
+ 80mhz-support
+ min-tx-power 9
+ max-tx-power 127
+ band-steering-mode prefer-higher-band
+ client-aware
+ scanning
+
+rf dot11g-radio-profile
+ max-distance 0
+ max-tx-power 9
+ min-tx-power 6
+
+rf dot11a-radio-profile
+ max-distance 0
+ max-tx-power 18
+ min-tx-power 12
+
+ip dhcp pool
+ lease-time 1440
+
+
+syslog-level warn ap-debug
+syslog-level warn system
+
+extended-ssid
+web-server
+ ssl-protocol tlsv1_2
+
+vlan-name Gasten
+vlan-name AP
+vlan-name Personeel
+vlan-name Stream
+vlan-name Internet
+vlan-name Kassa
+vlan Gasten 36
+vlan AP 30
+vlan Personeel 21
+vlan Stream 42
+vlan Internet 115
+vlan Kassa 12
+
+hash-mgmt-password
+hash-mgmt-user admin password hash ********************************
+
+
+wlan access-rule Gast_test
+ utf8
+ index 0
+ rule any any match any any any permit
+ bandwidth-limit peruser downstream 20000
+ bandwidth-limit peruser upstream 5000
+
+wlan access-rule streaming
+ utf8
+ index 1
+ rule any any match any any any permit
+
+wlan access-rule Medewerker
+ index 2
+ vlan 21
+ rule any any match any any any permit
+
+wlan access-rule Personeel
+ index 3
+ rule any any match any any any permit
+
+wlan access-rule Oud
+ index 4
+ rule any any match any any any permit
+
+wlan access-rule IoT
+ index 5
+ vlan 115
+ rule any any match any any any permit
+
+wlan access-rule KASSA
+ index 6
+ vlan 12
+ rule any any match any any any permit
+
+wlan access-rule MGMT
+ index 7
+ vlan 100
+ rule any any match any any any permit
+
+wlan access-rule Demo
+ index 8
+ rule any any match tcp 443 443 permit
+ rule any any match udp 53 53 permit
+
+hotspot hs-profile passpoint_prof_for_#CLOUD_AUTH#_
+ enable
+ venue-group business
+
+wlan ssid-profile Gast_test
+ enable
+ index 0
+ type guest
+ essid Demo_guest
+ utf8
+ opmode enhanced-open
+ vlan Gasten
+ auth-server CPGast
+ rf-band all
+ captive-portal external profile "ClearPass Guest"
+ dtim-period 1
+ broadcast-filter arp
+
+wlan ssid-profile streaming
+ enable
+ index 1
+ type employee
+ essid streaming
+ utf8
+ wpa-passphrase 1111111111111111111111111111111111111111111111aa
+ opmode wpa2-psk-aes
+ vlan Stream
+ auth-server InternalServer
+ rf-band all
+ captive-portal disable
+ hide-ssid
+
+wlan ssid-profile Personeel
+ enable
+ index 2
+ type employee
+ essid Demo_MW
+ utf8
+ wpa-passphrase 2222222222222222222222222222222222222222222222bb
+ opmode wpa3-sae-aes
+ vlan Personeel
+ auth-server InternalServer
+ set-vlan mac-address equals 00:AA:BB:CC:DD:01 Kassa
+ rf-band 5.0
+ rf-band-6ghz
+ captive-portal disable
+
+wlan ssid-profile Oud
+ disable
+ index 3
+ type employee
+ essid Demo_IoT
+ utf8
+ wpa-passphrase 3333333333333333333333333333333333333333333333cc
+ opmode wpa2-psk-aes
+ vlan 103
+ auth-server InternalServer
+
+wlan ssid-profile Demo
+ enable
+ index 4
+ type employee
+ essid Demo
+ utf8
+ opmode mpsk-local
+ vlan 21
+ auth-server InternalServer
+ rf-band all
+ a-basic-rates 12,24
+ dot11k
+ mpsk-local MPSK
+
+wlan mpsk-local MPSK
+ mpsk-local-passphrase Employee 4444444444444444444444444444444444444444444444dd Medewerker
+ mpsk-local-passphrase IoT 5555555555555555555555555555555555555555555555ee IoT
+ mpsk-local-passphrase Kassa 6666666666666666666666666666666666666666666666ff KASSA
+ mpsk-local-passphrase MGMT 7777777777777777777777777777777777777777777777aa MGMT
+
+wlan auth-server Demo_Clearpass
+ ip 192.0.2.31
+ port 1812
+ acctport 1813
+ key 8888888888888888888888888888888888888888888888888888888888888888
+ nas-id VC-Demo
+ rfc3576
+ cppm-rfc3576-port 5999
+
+wlan auth-server CPGast
+ ip gast.voorbeeld.be
+ port 1812
+ acctport 1813
+ key 9999999999999999999999999999999999999999999999999999999999999999
+
+wlan auth-server AS1_#guest#_
+ radsec
+ ip euw1.cloudguest.central.arubanetworks.com
+ port 1812
+ nas-id 00000000-0000-0000-0000-000000000000
+ rfc3576
+
+wlan captive-portal
+ background-color 16777215
+
+wlan external-captive-portal "ClearPass Guest"
+ server gast.voorbeeld.be
+ port 443
+ url "/guest/freeinternet.php"
+ auth-text ""
+ auto-whitelist-disable
+ https
+
+wired-port-profile default_wired_port_profile
+ switchport-mode trunk
+ native-vlan 1
+
+enet0-port-profile default_wired_port_profile
+
+uplink
+ preemption
+
+airgroup
+ disable
+
+clarity
+ inline-sta-stats
+
+cluster-security
+ allow-low-assurance-devices
+
+
+=== Troubleshooting session completed ===

@@ -24,6 +24,7 @@ remembers the choice.
 | Onboarding | Choose a device group in new Central, select switches and gateways, review IP and hostname, and download the import file (aliases). See [Onboarding](#onboarding) |
 | Check overrides | What is set locally on a switch compared with what it inherits, for profiles and aliases, and removing overrides. See [Check overrides](#check-overrides) |
 | GreenLake Onboarding | Add new devices to GreenLake, assign them to Central and a subscription, and in Central to a site, device group and device function. See [GreenLake Onboarding](#greenlake-onboarding) |
+| Wireless config | Translate the running-config of Instant APs (AOS 8) into a proposal for new Central: WLANs, VLANs, roles, RADIUS, MPSK. See [Wireless config](#wireless-config) |
 | Before/after check | Record the state of the network before and after a change, and see what dropped. See [Before/after check](#beforeafter-check) |
 | AP migration | Read in an AOS-8 inventory of the mobility conductor and see what is ready for AOS-10, with a report and a migration plan per cluster, and after the migration rename and assign the APs in Central. See [AP migration](#ap-migration) |
 | Settings | Only in the local app: fill in `klantconfig.json` for `cnx alias` on the command line |
@@ -149,6 +150,28 @@ signs you out of GreenLake.
   Still to confirm: which id GreenLake expects to assign to Central (the toolkit sends the service manager id with the
   region) and how GreenLake returns the result per device.
 - The device list stays only in the page; reloading clears it.
+
+### Wireless config
+
+For the step from Instant APs (AOS 8, virtual controller) to AOS 10 in new Central. It only reads text: nothing is
+changed and you do not need to sign in.
+
+1. Get the configuration: in Classic Central choose the virtual controller, Tools > Troubleshooting, `show
+   running-config` (the session headers may stay in), or on the CLI of the virtual controller.
+2. Paste it into the Wireless config tab, or choose the file, and click Translate.
+3. You get, per kind, what has to go into new Central: **WLANs** (one per active SSID: security, VLAN, bands, captive
+   portal, RADIUS), **Named VLANs** (including VLANs that are used but have no name), **roles** (only those an SSID or
+   MPSK passphrase uses), **MPSK** (role and VLAN per passphrase), **RADIUS servers**, **captive portals** and **radio**.
+4. **Points of attention** at the top, e.g. the AP subnet that has to go into ClearPass (with AOS 10 every AP sends
+   RADIUS itself), a VLAN without a name, VLAN assignment by MAC address, Cloud Guest that is no longer used.
+5. **Secrets**: the list of PSKs, MPSK passphrases and RADIUS keys you have to look up and enter again. They are
+   encrypted in the configuration and never appear in the result; tick what you found.
+6. **Not translated**: disabled SSIDs, unused servers and roles, and parts without a counterpart in AOS 10, with the
+   reason.
+7. **Download report (HTML)** gives the whole as a build plan, printable as PDF. Every table can also go to CSV.
+
+The text and the result stay only in the page; reloading clears them. Creating in new Central through the API comes
+later.
 
 ### Before/after check
 

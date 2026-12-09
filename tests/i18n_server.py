@@ -36,6 +36,9 @@ def dynamische_sleutels():
         uit[w] = "aos8.STATUS_LABEL"
     for w in configapi.WIS_GEVOLG.values():
         uit[w] = "configapi.WIS_GEVOLG"
+    from cnx_api import iapconfig
+    for w in iapconfig.NIET.values():
+        uit[w] = "iapconfig.NIET"
     m = json.load(open(os.path.join(SRC, "data", "aos10-modellen.json"), encoding="utf-8"))
     for soort in ("ap", "controller"):
         for r in m[soort]:

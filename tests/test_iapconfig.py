@@ -1,0 +1,87 @@
+"""Wireless-configuratie vertalen: running-config van een Instant AP (AOS 8) naar een voorstel voor new Central.
+De testconfiguratie is verzonnen (geanonimiseerd), met de echte syntax van AOS 8.10."""
+import json
+import os
+
+import pytest
+
+from cnx_api import iapconfig
+from test_web import server, vraag  # noqa: F401
+
+TEKST = open(os.path.join(os.path.dirname(__file__), "data", "iap_running_config.txt"), encoding="utf-8").read()
+
+
+@pytest.fixture(scope="module")
+def r():
+    return iapconfig.vertaal(TEKST, "2026-12-09T10:00:00")
+
+
+def test_algemeen_en_koppen_van_de_sessie(r):
+    a = r["algemeen"]
+    assert (a["naam"], a["versie"], a["land"], a["aps"]) == ("VC-Demo", "8.10.0.0-8.10.0", "BE", 4)
+    assert a["ntp"] == "0.be.pool.ntp.org"
+
+
+def test_enkel_actieve_ssids_met_beveiliging_en_vlan(r):
+    w = {x["essid"]: x for x in r["wlans"]}
+    assert sorted(w) == ["Demo", "Demo_MW", "Demo_guest", "streaming"]
+    assert w["Demo_guest"]["beveiliging"] == "Enhanced Open (OWE)" and w["Demo_guest"]["portal"] == "ClearPass Guest"
+    assert w["Demo_guest"]["vlan"] == "Gasten (36)" and w["Demo_guest"]["servers"] == "CPGast"
+    assert w["streaming"]["verborgen"] == "ja" and w["streaming"]["beveiliging"] == "WPA2-Personal (AES)"
+    assert w["Demo_MW"]["banden"] == "5 GHz + 6 GHz" and w["Demo_MW"]["beveiliging"] == "WPA3-Personal (SAE)"
+    assert w["Demo"]["beveiliging"] == "MPSK Local" and w["Demo"]["vlan"] == "Personeel (21)"     # vlan als nummer -> naam
+    assert "bandbreedte per gebruiker 20000/5000 kbps" in w["Demo_guest"]["extra"]
+    assert any("Demo_IoT" in n["wat"] for n in r["niet"])                                           # uitgeschakeld
+
+
+def test_mpsk_rollen_en_vlan_zonder_naam(r):
+    m = {x["wachtwoord"]: x for x in r["mpsk"]}
+    assert m["Kassa"]["rol"] == "KASSA" and m["Kassa"]["vlan"] == "Kassa (12)" and m["MGMT"]["vlan"] == "100"
+    assert {x["naam"] for x in r["rollen"]} >= {"Medewerker", "IoT", "KASSA", "MGMT", "Gast_test"}
+    assert "Oud" not in {x["naam"] for x in r["rollen"]}                                           # niet gebruikt
+    v = {x["id"]: x for x in r["vlans"]}
+    assert v[100]["naam"] == "" and "rol MGMT" in v[100]["gebruikt"] and "rol KASSA" in v[12]["gebruikt"]
+    assert any("VLAN 100" in x["tekst"] for x in r["let_op"])
+
+
+def test_servers_portals_en_aandachtspunten(r):
+    assert [s["naam"] for s in r["servers"]] == ["CPGast"]                     # enkel wat een actieve SSID gebruikt
+    assert any("AS1_#guest#_" in n["wat"] for n in r["niet"]) and any("Demo_Clearpass" in n["wat"] for n in r["niet"])
+    assert r["portals"][0]["url"] == "https://gast.voorbeeld.be/guest/freeinternet.php"
+    teksten = " ".join(x["tekst"] for x in r["let_op"])
+    assert "Network Device in ClearPass" in teksten and "VLAN AP 30" in teksten
+    assert "mac-address equals" in teksten and "Rol Demo heeft eigen toegangsregels" in teksten and "via DNS" in teksten
+    assert r["let_op"][0]["ernst"] == "bad"
+
+
+def test_geheimen_alleen_als_lijst_nooit_de_waarden(r):
+    soorten = sorted(g["soort"] for g in r["geheimen"])
+    assert soorten.count("MPSK-wachtwoord") == 4 and soorten.count("PSK (wachtwoord)") == 2 and soorten.count("RADIUS-sleutel") == 1
+    alles = json.dumps(r) + iapconfig.rapport_html(r)
+    for geheim in ("1111111111", "4444444444", "8888888888", "9999999999", "0000000000000000000000", "********"):
+        assert geheim not in alles
+
+
+def test_niet_vertaald_met_reden(r):
+    niet = {n["wat"]: n["reden"] for n in r["niet"]}
+    assert "AirGroup" in niet["airgroup"] and "Passpoint" in niet["hotspot"] and "AP Uplink" in niet["wired-port-profile"]
+
+
+def test_geen_iap_configuratie():
+    with pytest.raises(iapconfig.Fout):
+        iapconfig.vertaal("hostname switch1\ninterface 1/1/1\n no shutdown\n")
+
+
+def test_via_de_server_en_in_het_engels(server):
+    st, b = vraag(server + "/api/web/iap/vertaal", {"tekst": TEKST})
+    r = json.loads(b)
+    assert st == 200 and r["samen"]["ssids"] == 4 and r["rapport"].startswith("<!DOCTYPE html>")
+    assert vraag(server + "/api/web/iap/vertaal", {"tekst": "niets"})[0] == 400
+    from cnx_api import taal
+    taal.zet("en")
+    try:
+        en = iapconfig.vertaal(TEKST)
+        assert any("Network Device in ClearPass" in x["tekst"] and "virtual controller" in x["tekst"] for x in en["let_op"])
+        assert "Secrets to enter again" in iapconfig.rapport_html(en)
+    finally:
+        taal.zet("nl")

@@ -2,8 +2,12 @@
 
 Versienummers volgen MAJOR.MINOR.PATCH.
 
-## Nog niet uitgebracht
+## 0.5.0 (2026-12-09)
 
+- Nieuw tabblad **Wireless-config**: de running-config van Instant APs (AOS 8, virtual controller) vertalen naar een
+  voorstel voor new Central: WLAN's, Named VLANs, rollen, MPSK, RADIUS-servers, captive portals en radio, met
+  aandachtspunten (o.a. het AP-subnet in ClearPass), de lijst van geheimen om opnieuw in te vullen en wat niet vertaald
+  wordt. Rapport als HTML. Leest enkel; de geheimen komen nooit in het resultaat.
 - Werkmap `docs/sjablonen/CNX-bulk-aliassen.xlsx` (en `build/maak_werkmap.py`): het bulk-importbestand voor beheer-IP
   en hostname per switch zonder de toolkit maken, met controle per rij.
 

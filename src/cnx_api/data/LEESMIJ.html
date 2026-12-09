@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CNX Toolkit 0.4.4</title><style>
+<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CNX Toolkit 0.5.0</title><style>
 :root{color-scheme:light;--paper:#f4f6f9;--panel:#fff;--panel2:#f8fafc;--ink:#122033;--ink2:#2b3a4f;--muted:#5f6c7f;--line:#e2e7ee;--accent:#2457d6;--soft:#eaf0fd}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#0e131a;--panel:#161d27;--panel2:#1a2230;--ink:#e7ecf3;--ink2:#c9d2df;--muted:#93a0b4;--line:#253042;--accent:#7aa2ff;--soft:#1c2943}}
 *{box-sizing:border-box}
@@ -18,7 +18,7 @@ code{font-family:"Cascadia Mono",Consolas,monospace;font-size:.88em;background:v
 pre{background:var(--panel2);border:1px solid var(--line);padding:14px 16px;border-radius:10px;overflow:auto}pre code{background:none;padding:0}
 @media (max-width:700px){main{margin:0;border-radius:0;padding:20px 16px}}
 </style></head>
-<body><main><div class="kop"><span class="logo" aria-hidden="true">CNX</span><div><strong>Handleiding</strong><div class="versie">CNX Toolkit, versie 0.4.4</div></div></div>
+<body><main><div class="kop"><span class="logo" aria-hidden="true">CNX</span><div><strong>Handleiding</strong><div class="versie">CNX Toolkit, versie 0.5.0</div></div></div>
 <h1 id="cnx-toolkit">CNX Toolkit</h1>
 <p>Hulpmiddelen om netwerktoestellen naar HPE Aruba Networking Central (new Central) te brengen en daar proper te
 houden: AOS-CX switches en Mobility Gateways onboarden, lokale overrides opkuisen, en de stap van AOS-8 naar AOS-10
@@ -72,6 +72,10 @@ voor access points plannen. Gratis open-source software, niet gemaakt of onderst
 <tr>
 <td>GreenLake Onboarding</td>
 <td>Nieuwe toestellen in GreenLake zetten, aan Central en een subscription toewijzen, en in Central aan site, device group en device function. Zie <a href="#greenlake-onboarding">GreenLake Onboarding</a></td>
+</tr>
+<tr>
+<td>Wireless-config</td>
+<td>De running-config van Instant APs (AOS 8) vertalen naar een voorstel voor new Central: WLAN's, VLAN's, rollen, RADIUS, MPSK. Zie <a href="#wireless-config">Wireless-config</a></td>
 </tr>
 <tr>
 <td>Voor/na-controle</td>
@@ -228,6 +232,26 @@ bij GreenLake.</p>
   het id van de service manager met de regio) en hoe GreenLake het resultaat per toestel teruggeeft.</li>
 <li>De lijst met toestellen blijft enkel in de pagina; herladen wist ze.</li>
 </ul>
+<h3 id="wireless-config">Wireless-config</h3>
+<p>Voor de stap van Instant APs (AOS 8, virtual controller) naar AOS 10 in new Central. Leest enkel tekst: er wordt niets
+gewijzigd en je hoeft niet aan te melden.</p>
+<ol>
+<li>Haal de configuratie op: in Classic Central de virtual controller kiezen, Tools &gt; Troubleshooting, <code>show running-config</code>
+   (de koppen van de sessie mogen erbij), of op de CLI van de virtual controller.</li>
+<li>Plak ze in het tabblad Wireless-config, of kies het bestand, en klik op Vertalen.</li>
+<li>Je krijgt per soort wat er in new Central moet komen: <strong>WLAN's</strong> (een per actieve SSID: beveiliging, VLAN, banden,
+   captive portal, RADIUS), <strong>Named VLANs</strong> (ook VLAN's die gebruikt worden maar geen naam hebben), <strong>rollen</strong> (enkel die
+   een SSID of MPSK-wachtwoord gebruikt), <strong>MPSK</strong> (rol en VLAN per wachtwoord), <strong>RADIUS-servers</strong>, <strong>captive portals</strong>
+   en <strong>radio</strong>.</li>
+<li><strong>Aandachtspunten</strong> bovenaan, bv. het AP-subnet dat in ClearPass moet (met AOS 10 stuurt elke AP zelf RADIUS), een
+   VLAN zonder naam, VLAN-toewijzing op MAC-adres, Cloud Guest die niet meer gebruikt wordt.</li>
+<li><strong>Geheimen</strong>: de lijst van PSK's, MPSK-wachtwoorden en RADIUS-sleutels die je opnieuw moet opzoeken en invullen. Ze
+   staan versleuteld in de configuratie en komen nooit in het resultaat; afvinken wat je gevonden hebt.</li>
+<li><strong>Niet vertaald</strong>: uitgeschakelde SSID's, ongebruikte servers en rollen, en onderdelen zonder tegenhanger in AOS 10,
+   met de reden.</li>
+<li><strong>Rapport downloaden (HTML)</strong> geeft het geheel als bouwplan, af te drukken als PDF. Elke tabel kan ook naar CSV.</li>
+</ol>
+<p>De tekst en het resultaat blijven enkel in de pagina; herladen wist ze. Aanmaken in new Central via de API volgt later.</p>
 <h3 id="voorna-controle">Voor/na-controle</h3>
 <p>Leg voor een change, een firmware-upgrade of een migratie de stand van het netwerk vast, en daarna nog eens. Leest
 enkel uit Central; er wordt niets gewijzigd.</p>

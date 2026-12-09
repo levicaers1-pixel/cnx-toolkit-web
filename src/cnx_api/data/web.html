@@ -259,6 +259,7 @@ const TABS = [
   { id: "glp", label: "GreenLake Onboarding", eigen: true },
   { id: "snap", label: "Voor/na-controle", eigen: true },
   { id: "aos8", label: "AP-migratie", eigen: true },
+  { id: "iap", label: "Wireless-config", eigen: true },
   ...(OPSLAG ? [{ id: "klant", label: "Instellingen", eigen: true }] : []),
   { id: "hulp", label: "Handleiding", frame: "/hulp" },
 ];
@@ -286,6 +287,7 @@ function openTab(id) {
   if (t.id === "aos8") renderAos8();
   if (t.id === "snap") renderSnap();
   if (t.id === "glp") renderGlp();
+  if (t.id === "iap") renderIap();
   opslaan("tab", t.id);
   history.replaceState(null, "", "#" + t.id);
 }
@@ -1277,6 +1279,99 @@ function renderGlp() {
   }
   werk.replaceChildren(...delen);
   werk.scrollTop = sc;
+}
+
+// ---------------------------------------------------------------- tabblad Wireless-config: IAP-configuratie -> new Central
+// De configuratie en het resultaat blijven enkel in het geheugen van deze pagina (er staan versleutelde geheimen in).
+const IAP = { tekst: "", res: null, bezig: false, fout: null, deel: "wlans", st: {}, gevonden: new Set() };
+const IAP_ERNST = { bad: "bad", warn: "warn", info: "info" };
+async function iapVertaal() {
+  if (!IAP.tekst.trim()) { IAP.fout = vt("Plak eerst de running-config of kies een bestand."); renderIap(); return; }
+  IAP.fout = null; IAP.bezig = true; renderIap();
+  const r = await post("/api/web/iap/vertaal", { tekst: IAP.tekst }).catch(e => ({ fout: "Geen antwoord van cnx: " + e }));
+  IAP.bezig = false;
+  if (r.fout) IAP.fout = r.fout; else { IAP.res = r; IAP.st = {}; IAP.gevonden = new Set(); IAP.deel = "wlans"; }
+  renderIap();
+}
+function iapVergeten() {
+  Object.assign(IAP, { tekst: "", res: null, fout: null, st: {}, gevonden: new Set() });
+  renderIap();
+}
+function renderIap() {
+  const werk = $("werk-iap");
+  if (!werk) return;
+  const sc = werk.scrollTop;
+  const kies = el("input", { type: "file", accept: ".txt,.log,.cfg,.conf", hidden: true, "aria-label": "Configuratiebestand", onchange: async e => {
+    const f = e.target.files[0]; e.target.value = "";
+    if (f) { IAP.tekst = await f.text(); IAP.res = null; renderIap(); }
+  } });
+  const invoer = el("div", { class: "card" }, el("h2", {}, "Wireless-configuratie vertalen"),
+    el("p", { class: "lead" }, "Plak de running-config van een Instant AP (virtual controller, AOS 8) en zie wat er in new Central als profiel moet komen: WLAN's, Named VLANs, rollen, RADIUS-servers, captive portals, MPSK en radio. Met de lijst van geheimen die je opnieuw moet invullen, en wat niet vertaald wordt. Er wordt niets gewijzigd; aanmelden is niet nodig."),
+    el("textarea", { rows: 8, style: "width:100%;font-family:var(--mono, monospace);font-size:12px", placeholder: "show running-config", "aria-label": "Running-config",
+      value: IAP.tekst, oninput: e => { IAP.tekst = e.target.value; } }),
+    el("div", { class: "row", style: "margin-top:8px" },
+      el("button", { class: "btn primary", disabled: IAP.bezig || null, onclick: iapVertaal }, IAP.bezig ? "Vertalen..." : "Vertalen"), kies,
+      el("button", { class: "btn", onclick: () => kies.click() }, "Bestand kiezen..."),
+      (IAP.tekst || IAP.res) ? el("button", { class: "btn", onclick: iapVergeten }, "Vergeten") : ""),
+    el("details", {}, el("summary", { class: "hint" }, "Waar haal ik de configuratie?"),
+      el("p", { class: "hint", style: "margin:4px 0" }, "In Classic Central: de virtual controller kiezen, Tools > Troubleshooting, het commando show running-config. Of op de CLI van de virtual controller. De koppen van de troubleshooting-sessie mogen erbij staan."),
+      el("p", { class: "hint", style: "margin:4px 0" }, "De tekst en het resultaat blijven enkel in deze pagina; herladen wist ze. Versleutelde wachtwoorden en sleutels komen nooit in het resultaat.")),
+    IAP.fout ? el("div", { class: "banner bad", style: "margin-top:12px" }, IAP.fout) : "");
+  const delen = [invoer];
+  if (IAP.res) delen.push(iapResultaat(IAP.res));
+  werk.replaceChildren(...delen);
+  werk.scrollTop = sc;
+}
+function iapResultaat(r) {
+  const a = r.algemeen, s = r.samen;
+  const tab = [
+    { id: "wlans", label: "WLAN's", n: r.wlans.length }, { id: "vlans", label: "Named VLANs", n: r.vlans.length },
+    { id: "rollen", label: "Rollen", n: r.rollen.length }, { id: "mpsk", label: "MPSK", n: r.mpsk.length },
+    { id: "servers", label: "RADIUS-servers", n: r.servers.length }, { id: "portals", label: "Captive portals", n: r.portals.length },
+    { id: "rf", label: "Radio (RF)", n: r.rf.length }, { id: "geheimen", label: "Geheimen", n: r.geheimen.length },
+    { id: "niet", label: "Niet vertaald", n: r.niet.length },
+  ];
+  const nav = el("div", { class: "chips", style: "margin:16px 0 4px" }, tab.map(d => el("button", { class: "chip", "aria-pressed": String(IAP.deel === d.id),
+    onclick: () => { IAP.deel = d.id; renderIap(); } }, d.label + " (" + d.n + ")")));
+  const st = IAP.st[IAP.deel] = IAP.st[IAP.deel] || {};
+  const T = {
+    wlans: { items: r.wlans, uitleg: "Een WLAN-profiel per actieve SSID. Uitgeschakelde SSID's staan bij Niet vertaald.",
+      kolommen: [{ k: "essid", label: "SSID", mono: true }, { k: "profiel", label: "Profiel (AOS 8)", mono: true }, { k: "beveiliging", label: "Beveiliging" },
+        { k: "vlan", label: "VLAN" }, { k: "banden", label: "Banden" }, { k: "verborgen", label: "Verborgen" }, { k: "portal", label: "Captive portal" },
+        { k: "servers", label: "RADIUS" }, { k: "mpsk", label: "MPSK" }, { k: "rol", label: "Standaardrol", mono: true }, { k: "extra", label: "Extra", wrap: true }] },
+    vlans: { items: r.vlans.map(v => Object.assign({}, v, { naam_t: v.naam || vt("(geen naam)") })), uitleg: "Named VLANs: in new Central verwijzen WLAN's en rollen naar een naam; elk VLAN moet ook op de switchpoorten van de APs staan.",
+      kolommen: [{ k: "naam_t", label: "Naam", mono: true }, { k: "id", label: "VLAN" }, { k: "gebruikt", label: "Gebruikt door", wrap: true }] },
+    rollen: { items: r.rollen, uitleg: "Enkel de rollen die een actieve SSID of een MPSK-wachtwoord gebruikt.",
+      kolommen: [{ k: "naam", label: "Rol", mono: true }, { k: "vlan", label: "VLAN" }, { k: "regels", label: "Regels", wrap: true }, { k: "bandbreedte", label: "Bandbreedte" }, { k: "gebruikt", label: "Gebruikt door" }] },
+    mpsk: { items: r.mpsk, uitleg: "Per wachtwoord een rol en een VLAN. De wachtwoorden zelf staan bij Geheimen.",
+      kolommen: [{ k: "ssid", label: "SSID", mono: true }, { k: "wachtwoord", label: "Wachtwoord (naam)" }, { k: "rol", label: "Rol", mono: true }, { k: "vlan", label: "VLAN" }] },
+    servers: { items: r.servers, uitleg: "Enkel de servers die een actieve SSID gebruikt. In new Central: Authentication Server met RADIUS with CoA.",
+      kolommen: [{ k: "naam", label: "Naam", mono: true }, { k: "adres", label: "Adres", mono: true }, { k: "poorten", label: "Poorten" }, { k: "coa", label: "CoA" },
+        { k: "nas_id", label: "NAS-ID", mono: true }, { k: "radsec", label: "RadSec" }, { k: "ssids", label: "SSID's" }] },
+    portals: { items: r.portals, kolommen: [{ k: "naam", label: "Naam" }, { k: "url", label: "URL", mono: true }, { k: "redirect", label: "Redirect", mono: true }, { k: "ssid", label: "SSID", mono: true }] },
+    rf: { items: r.rf, uitleg: "Ter info: in new Central een RF-profiel (Wireless > RF), meestal met AirMatch.",
+      kolommen: [{ k: "onderdeel", label: "Onderdeel" }, { k: "instellingen", label: "Instellingen", wrap: true, mono: true }] },
+    niet: { items: r.niet, kolommen: [{ k: "wat", label: "Wat", mono: true }, { k: "reden", label: "Reden", wrap: true }] },
+  }[IAP.deel];
+  let inhoud;
+  if (IAP.deel === "geheimen") {
+    const n = r.geheimen.filter((g, i) => IAP.gevonden.has(i)).length;
+    inhoud = el("div", {}, el("p", { class: "hint", style: "margin:6px 0" }, "Deze waarden staan versleuteld in de configuratie en komen niet mee. Zoek ze op (wachtwoordkluis, klant) en vink af wat je hebt. Het afvinken wordt niet bewaard."),
+      el("p", {}, el("span", { class: "pill " + (n === r.geheimen.length ? "ok" : "warn") }, t("{0} van {1} gevonden", n, r.geheimen.length))),
+      el("div", { class: "tabelbox" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", { style: "width:32px" }), ...["Soort", "Naam", "Waar"].map(x => el("th", {}, x)))),
+        el("tbody", {}, r.geheimen.map((g, i) => el("tr", {}, el("td", {}, el("input", { type: "checkbox", checked: IAP.gevonden.has(i), "aria-label": t("Gevonden: {0}", g.naam),
+          onchange: e => { e.target.checked ? IAP.gevonden.add(i) : IAP.gevonden.delete(i); renderIap(); } })), el("td", {}, g.soort), el("td", { class: "mono" }, g.naam), el("td", {}, g.waar)))))));
+  } else {
+    inhoud = el("div", {}, T.uitleg ? el("p", { class: "hint", style: "margin:6px 0" }, T.uitleg) : "",
+      T.items.length ? jtabel({ st, naam: "wireless-" + IAP.deel, items: T.items, kolommen: T.kolommen }) : el("div", { class: "banner info" }, "Niets in deze configuratie."));
+  }
+  return el("div", { class: "card" }, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Voorstel voor new Central" + (a.naam ? " · " + a.naam : "")), el("span", { class: "sp" }),
+      el("button", { class: "btn primary", onclick: () => bewaarBestand("wireless-new-central" + (a.naam ? "-" + a.naam.replace(/[^A-Za-z0-9._-]+/g, "_") : "") + ".html", r.rapport, "text/html") }, "Rapport downloaden (HTML)")),
+    el("p", { class: "hint" }, t("AOS {0} · {1} APs · land {2} · NTP {3}", a.versie || "?", a.aps, a.land || "?", a.ntp || "-")),
+    tegels([["SSID's", s.ssids], ["Named VLANs", s.vlans], ["Rollen", s.rollen], ["RADIUS-servers", s.servers], ["Geheimen", s.geheimen, s.geheimen ? "warn" : ""],
+      ["Aandachtspunten", s.let_op, s.let_op ? "warn" : "ok"]]),
+    (r.let_op || []).map(x => el("div", { class: "banner " + (IAP_ERNST[x.ernst] || "info") }, x.tekst)),
+    nav, inhoud);
 }
 
 // ---------------------------------------------------------------- tabblad Voor/na-controle: snapshots nemen en vergelijken
