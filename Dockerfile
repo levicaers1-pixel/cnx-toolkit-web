@@ -2,7 +2,7 @@
 #   docker run -p 8080:8080 -e CNX_HOSTS=cnx.voorbeeld.be ghcr.io/levicaers1-pixel/cnx-toolkit-web
 # Zet de container achter een reverse proxy met HTTPS (de sessiecookie is Secure).
 # Vaste digest (multi-arch index) van python:3.12-slim op 2026-11-25; Dependabot stelt nieuwe digests voor.
-FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
