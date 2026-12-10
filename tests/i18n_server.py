@@ -39,6 +39,8 @@ def dynamische_sleutels():
     from cnx_api import iapconfig
     for w in iapconfig.NIET.values():
         uit[w] = "iapconfig.NIET"
+    for w in iapconfig.NIET_MC.values():
+        uit[w] = "iapconfig.NIET_MC"
     m = json.load(open(os.path.join(SRC, "data", "aos10-modellen.json"), encoding="utf-8"))
     for soort in ("ap", "controller"):
         for r in m[soort]:

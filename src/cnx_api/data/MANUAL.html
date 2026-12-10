@@ -76,7 +76,7 @@ remembers the choice.</p>
 </tr>
 <tr>
 <td>Wireless config</td>
-<td>Translate the running-config of Instant APs (AOS 8) into a proposal for new Central: WLANs, VLANs, roles, RADIUS, MPSK. See <a href="#wireless-config">Wireless config</a></td>
+<td>Translate the running-config of Instant APs or a controller (AOS 8) into a proposal for new Central: WLANs, VLANs, roles, RADIUS, MPSK. See <a href="#wireless-config">Wireless config</a></td>
 </tr>
 <tr>
 <td>Before/after check</td>
@@ -234,17 +234,26 @@ signs you out of GreenLake.</p>
 <li>The device list stays only in the page; reloading clears it.</li>
 </ul>
 <h3 id="wireless-config">Wireless config</h3>
-<p>For the step from Instant APs (AOS 8, virtual controller) to AOS 10 in new Central. It only reads text: nothing is
-changed and you do not need to sign in.</p>
+<p>For the step from Instant APs (AOS 8, virtual controller) or an AOS 8 controller to AOS 10 in new Central. It only
+reads text: nothing is changed and you do not need to sign in.</p>
 <ol>
-<li>Get the configuration: in Classic Central choose the virtual controller, Tools &gt; Troubleshooting, <code>show
-   running-config</code> (the session headers may stay in), or on the CLI of the virtual controller.</li>
+<li>Choose <strong>Virtual controller (Instant AP)</strong> or <strong>Controller (AOS 8)</strong> at the top. If you paste the wrong kind, the
+   toolkit tells you.</li>
+<li>Get the configuration:</li>
+<li>Virtual controller: in Classic Central choose the virtual controller, Tools &gt; Troubleshooting,
+     <code>show running-config</code> (the session headers may stay in), or on the CLI of the virtual controller.</li>
+<li>Controller: <code>show running-config</code> on a standalone controller or on the managed device itself. With a Mobility
+     Conductor: on the conductor go to the controller's node (<code>cd /md/...</code>) and run <code>show configuration effective
+     detail</code>, so what comes from higher nodes is included too.</li>
 <li>Paste it into the Wireless config tab, or choose the file, and click Translate.</li>
 <li>You get, per kind, what has to go into new Central: <strong>WLANs</strong> (one per active SSID: security, VLAN, bands, captive
    portal, RADIUS), <strong>Named VLANs</strong> (including VLANs that are used but have no name), <strong>roles</strong> (only those an SSID or
-   MPSK passphrase uses), <strong>MPSK</strong> (role and VLAN per passphrase), <strong>RADIUS servers</strong>, <strong>captive portals</strong> and <strong>radio</strong>.</li>
+   MPSK passphrase uses), <strong>MPSK</strong> (role and VLAN per passphrase), <strong>RADIUS servers</strong>, <strong>captive portals</strong> and <strong>radio</strong>.
+   With a controller every virtual-ap that is in an AP group becomes a WLAN, and you also see the <strong>AP groups</strong> (every
+   group with different SSIDs or radio becomes its own site or group in new Central).</li>
 <li><strong>Points of attention</strong> at the top, e.g. the AP subnet that has to go into ClearPass (with AOS 10 every AP sends
-   RADIUS itself), a VLAN without a name, VLAN assignment by MAC address, Cloud Guest that is no longer used.</li>
+   RADIUS itself), a VLAN without a name, VLAN assignment by MAC address, Cloud Guest that is no longer used. With a controller also:
+   tunneled SSIDs (without a gateway they become bridged), VLAN pools and the internal captive portal that goes away.</li>
 <li><strong>Secrets</strong>: the list of PSKs, MPSK passphrases and RADIUS keys you have to look up and enter again. They are
    encrypted in the configuration and never appear in the result; tick what you found.</li>
 <li><strong>Not translated</strong>: disabled SSIDs, unused servers and roles, and parts without a counterpart in AOS 10, with the

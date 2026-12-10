@@ -85,3 +85,55 @@ def test_via_de_server_en_in_het_engels(server):
         assert "Secrets to enter again" in iapconfig.rapport_html(en)
     finally:
         taal.zet("nl")
+
+
+# ---------------------------------------------------------------- controller (AOS 8 Mobility Controller / managed device)
+MC = open(os.path.join(os.path.dirname(__file__), "data", "mc_running_config.txt"), encoding="utf-8").read()
+
+
+@pytest.fixture(scope="module")
+def m():
+    return iapconfig.vertaal(MC, "2026-12-10T10:00:00", soort="controller")
+
+
+def test_herkennen_en_verkeerde_keuze():
+    assert iapconfig.herken(MC) == "controller" and iapconfig.herken(TEKST) == "vc"
+    with pytest.raises(iapconfig.Fout, match="Controller"):
+        iapconfig.vertaal(MC)
+    with pytest.raises(iapconfig.Fout, match="Virtual controller"):
+        iapconfig.vertaal(TEKST, soort="controller")
+
+
+def test_controller_keten_vap_ssid_aaa_servers(m):
+    a = m["algemeen"]
+    assert (a["naam"], a["soort"], a["land"], a["apgroepen"]) == ("MC-Demo", "controller", "BE", 2)
+    w = {x["essid"]: x for x in m["wlans"]}
+    assert sorted(w) == ["Demo", "Demo_IoT", "Demo_guest"]                       # Demo_oud zit in geen AP-groep
+    assert w["Demo"]["beveiliging"] == "WPA2-Enterprise (AES)" and w["Demo"]["vlan"] == "Personeel (21)"
+    assert w["Demo"]["servers"] == "CPPM1, CPPM2" and w["Demo"]["rol"] == "medewerker (802.1X)"
+    assert w["Demo_guest"]["beveiliging"] == "Open" and w["Demo_guest"]["portal"] == "CP-Gast" and w["Demo_guest"]["vlan"] == "Gasten (36)"
+    assert w["Demo_IoT"]["banden"] == "2,4 GHz" and w["Demo_IoT"]["verborgen"] == "ja"
+    s = {x["naam"]: x for x in m["servers"]}
+    assert s["CPPM1"]["coa"] == "ja" and s["CPPM1"]["nas_id"] == "MC-Demo" and not s["CPPM2"]["coa"]
+    assert m["portals"][0]["url"] == "https://cppm.demo.local/guest/gast.php"
+
+
+def test_controller_rollen_groepen_en_aandachtspunten(m):
+    r = {x["naam"]: x for x in m["rollen"]}
+    assert r["medewerker"]["regels"] == "alles toegelaten" and r["medewerker"]["vlan"] == "Personeel (21)"
+    assert r["gast"]["regels"].startswith("gast-internet: user alias intern any deny")
+    assert {g["naam"]: g["ssids"] for g in m["apgroepen"]} == {"Kantoor": "Demo, Demo_guest, Demo_IoT", "Magazijn": "Demo"}
+    teksten = " | ".join(x["tekst"] for x in m["let_op"])
+    assert "SSID Demo wordt nu getunneld" in teksten and "Demo_IoT wordt nu getunneld" not in teksten
+    assert "VLAN-pool (60,61)" in teksten and "RADIUS komt nu van de controller" in teksten and "(VLAN AP 50)" in teksten
+    niet = {n["wat"]: n["reden"] for n in m["niet"]}
+    assert "LMS-IP" in niet["ap system-profile"] and "geen enkele AP-groep" in niet["SSID Demo_oud (uitgeschakeld)"]
+    assert "RADIUS-server Oud" in niet and "rol oud" in niet
+    assert {g["naam"] for g in m["geheimen"]} == {"Demo_IoT", "CPPM1", "CPPM2"}
+    assert "0a1b2c3d" not in json.dumps(m) and "AP-groepen" in iapconfig.rapport_html(m)
+
+
+def test_controller_via_de_server(server):
+    st, b = vraag(server + "/api/web/iap/vertaal", {"tekst": MC, "soort": "controller"})
+    assert st == 200 and json.loads(b)["samen"]["ssids"] == 3
+    assert vraag(server + "/api/web/iap/vertaal", {"tekst": MC})[0] == 400

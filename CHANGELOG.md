@@ -2,6 +2,14 @@
 
 Versienummers volgen MAJOR.MINOR.PATCH.
 
+## Nog niet uitgebracht
+
+- **Wireless-config** kent nu ook de configuratie van een AOS-8 controller (Mobility Controller of managed device). Kies
+  bovenaan *Virtual controller* of *Controller*. Bij een controller volgt de vertaler de keten ap-group -> virtual-ap ->
+  ssid-profile + aaa profile -> server-group -> RADIUS-server, met de rollen (en hun ACL's), externe captive portals,
+  CoA, AP-groepen en radio. Aandachtspunten voor getunnelde SSID's (forward-mode tunnel), VLAN-pools, interne captive
+  portals en rollen via server-group of derivation rules. Wie de verkeerde soort plakt, krijgt een melding.
+
 ## 0.5.0 (2026-12-09)
 
 - Nieuw tabblad **Wireless-config**: de running-config van Instant APs (AOS 8, virtual controller) vertalen naar een

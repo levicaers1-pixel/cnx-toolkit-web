@@ -791,7 +791,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._glp(u.path, body)
         if u.path == "/api/web/iap/vertaal":
             try:
-                res = iapconfig.vertaal(body.get("tekst"), self._klok())      # de browser houdt het resultaat; de server niets
+                res = iapconfig.vertaal(body.get("tekst"), self._klok(), body.get("soort") or "vc")      # de browser houdt het resultaat; de server niets
                 res["rapport"] = iapconfig.rapport_html(res)
                 return self._json(res)
             except iapconfig.Fout as e:

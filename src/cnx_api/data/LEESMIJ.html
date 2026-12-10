@@ -75,7 +75,7 @@ voor access points plannen. Gratis open-source software, niet gemaakt of onderst
 </tr>
 <tr>
 <td>Wireless-config</td>
-<td>De running-config van Instant APs (AOS 8) vertalen naar een voorstel voor new Central: WLAN's, VLAN's, rollen, RADIUS, MPSK. Zie <a href="#wireless-config">Wireless-config</a></td>
+<td>De running-config van Instant APs of een controller (AOS 8) vertalen naar een voorstel voor new Central: WLAN's, VLAN's, rollen, RADIUS, MPSK. Zie <a href="#wireless-config">Wireless-config</a></td>
 </tr>
 <tr>
 <td>Voor/na-controle</td>
@@ -233,18 +233,26 @@ bij GreenLake.</p>
 <li>De lijst met toestellen blijft enkel in de pagina; herladen wist ze.</li>
 </ul>
 <h3 id="wireless-config">Wireless-config</h3>
-<p>Voor de stap van Instant APs (AOS 8, virtual controller) naar AOS 10 in new Central. Leest enkel tekst: er wordt niets
-gewijzigd en je hoeft niet aan te melden.</p>
+<p>Voor de stap van Instant APs (AOS 8, virtual controller) of een AOS-8 controller naar AOS 10 in new Central. Leest enkel
+tekst: er wordt niets gewijzigd en je hoeft niet aan te melden.</p>
 <ol>
-<li>Haal de configuratie op: in Classic Central de virtual controller kiezen, Tools &gt; Troubleshooting, <code>show running-config</code>
-   (de koppen van de sessie mogen erbij), of op de CLI van de virtual controller.</li>
+<li>Kies bovenaan <strong>Virtual controller (Instant AP)</strong> of <strong>Controller (AOS 8)</strong>. Plak je de verkeerde soort, dan zegt de
+   toolkit dat.</li>
+<li>Haal de configuratie op:</li>
+<li>Virtual controller: in Classic Central de virtual controller kiezen, Tools &gt; Troubleshooting,
+     <code>show running-config</code> (de koppen van de sessie mogen erbij), of op de CLI van de virtual controller.</li>
+<li>Controller: op een standalone controller of op de managed device zelf <code>show running-config</code>. Met een Mobility
+     Conductor: op de conductor naar de node van de controller (<code>cd /md/...</code>) en <code>show configuration effective detail</code>,
+     zodat ook wat van hogere nodes komt erbij staat.</li>
 <li>Plak ze in het tabblad Wireless-config, of kies het bestand, en klik op Vertalen.</li>
 <li>Je krijgt per soort wat er in new Central moet komen: <strong>WLAN's</strong> (een per actieve SSID: beveiliging, VLAN, banden,
    captive portal, RADIUS), <strong>Named VLANs</strong> (ook VLAN's die gebruikt worden maar geen naam hebben), <strong>rollen</strong> (enkel die
    een SSID of MPSK-wachtwoord gebruikt), <strong>MPSK</strong> (rol en VLAN per wachtwoord), <strong>RADIUS-servers</strong>, <strong>captive portals</strong>
-   en <strong>radio</strong>.</li>
+   en <strong>radio</strong>. Bij een controller wordt elke virtual-ap die in een AP-groep staat een WLAN, en zie je ook de
+   <strong>AP-groepen</strong> (elke groep met andere SSID's of radio wordt in new Central een eigen site of groep).</li>
 <li><strong>Aandachtspunten</strong> bovenaan, bv. het AP-subnet dat in ClearPass moet (met AOS 10 stuurt elke AP zelf RADIUS), een
-   VLAN zonder naam, VLAN-toewijzing op MAC-adres, Cloud Guest die niet meer gebruikt wordt.</li>
+   VLAN zonder naam, VLAN-toewijzing op MAC-adres, Cloud Guest die niet meer gebruikt wordt. Bij een controller ook:
+   getunnelde SSID's (zonder gateway worden ze bridged), VLAN-pools en de interne captive portal die verdwijnt.</li>
 <li><strong>Geheimen</strong>: de lijst van PSK's, MPSK-wachtwoorden en RADIUS-sleutels die je opnieuw moet opzoeken en invullen. Ze
    staan versleuteld in de configuratie en komen nooit in het resultaat; afvinken wat je gevonden hebt.</li>
 <li><strong>Niet vertaald</strong>: uitgeschakelde SSID's, ongebruikte servers en rollen, en onderdelen zonder tegenhanger in AOS 10,

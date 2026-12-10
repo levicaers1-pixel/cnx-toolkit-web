@@ -23,7 +23,7 @@ De webapp is overal dezelfde. Rechtsboven kies je de taal (**NL** of **EN**); de
 | Onboarden | Device group in new Central kiezen, switches en gateways aanvinken, IP en hostname nakijken, en het importbestand (aliassen) downloaden. Zie [Onboarden](#onboarden) |
 | Overrides controleren | Wat lokaal op een switch staat tegenover wat hij erft, voor profielen en aliassen, en overrides wissen. Zie [Overrides controleren](#overrides-controleren) |
 | GreenLake Onboarding | Nieuwe toestellen in GreenLake zetten, aan Central en een subscription toewijzen, en in Central aan site, device group en device function. Zie [GreenLake Onboarding](#greenlake-onboarding) |
-| Wireless-config | De running-config van Instant APs (AOS 8) vertalen naar een voorstel voor new Central: WLAN's, VLAN's, rollen, RADIUS, MPSK. Zie [Wireless-config](#wireless-config) |
+| Wireless-config | De running-config van Instant APs of een controller (AOS 8) vertalen naar een voorstel voor new Central: WLAN's, VLAN's, rollen, RADIUS, MPSK. Zie [Wireless-config](#wireless-config) |
 | Voor/na-controle | De stand van het netwerk vastleggen voor en na een change, en zien wat er wegviel. Zie [Voor/na-controle](#voorna-controle) |
 | AP-migratie | Een AOS-8-inventaris van de mobility conductor inlezen en zien wat klaar is voor AOS-10, met een rapport en een migratieplan per cluster, en na de migratie de APs in Central hernoemen en toewijzen. Zie [AP-migratie](#ap-migratie) |
 | Instellingen | Enkel in de lokale app: `klantconfig.json` invullen voor `cnx alias` op de commandolijn |
@@ -152,23 +152,31 @@ bij GreenLake.
 
 ### Wireless-config
 
-Voor de stap van Instant APs (AOS 8, virtual controller) naar AOS 10 in new Central. Leest enkel tekst: er wordt niets
-gewijzigd en je hoeft niet aan te melden.
+Voor de stap van Instant APs (AOS 8, virtual controller) of een AOS-8 controller naar AOS 10 in new Central. Leest enkel
+tekst: er wordt niets gewijzigd en je hoeft niet aan te melden.
 
-1. Haal de configuratie op: in Classic Central de virtual controller kiezen, Tools > Troubleshooting, `show running-config`
-   (de koppen van de sessie mogen erbij), of op de CLI van de virtual controller.
-2. Plak ze in het tabblad Wireless-config, of kies het bestand, en klik op Vertalen.
-3. Je krijgt per soort wat er in new Central moet komen: **WLAN's** (een per actieve SSID: beveiliging, VLAN, banden,
+1. Kies bovenaan **Virtual controller (Instant AP)** of **Controller (AOS 8)**. Plak je de verkeerde soort, dan zegt de
+   toolkit dat.
+2. Haal de configuratie op:
+   - Virtual controller: in Classic Central de virtual controller kiezen, Tools > Troubleshooting,
+     `show running-config` (de koppen van de sessie mogen erbij), of op de CLI van de virtual controller.
+   - Controller: op een standalone controller of op de managed device zelf `show running-config`. Met een Mobility
+     Conductor: op de conductor naar de node van de controller (`cd /md/...`) en `show configuration effective detail`,
+     zodat ook wat van hogere nodes komt erbij staat.
+3. Plak ze in het tabblad Wireless-config, of kies het bestand, en klik op Vertalen.
+4. Je krijgt per soort wat er in new Central moet komen: **WLAN's** (een per actieve SSID: beveiliging, VLAN, banden,
    captive portal, RADIUS), **Named VLANs** (ook VLAN's die gebruikt worden maar geen naam hebben), **rollen** (enkel die
    een SSID of MPSK-wachtwoord gebruikt), **MPSK** (rol en VLAN per wachtwoord), **RADIUS-servers**, **captive portals**
-   en **radio**.
-4. **Aandachtspunten** bovenaan, bv. het AP-subnet dat in ClearPass moet (met AOS 10 stuurt elke AP zelf RADIUS), een
-   VLAN zonder naam, VLAN-toewijzing op MAC-adres, Cloud Guest die niet meer gebruikt wordt.
-5. **Geheimen**: de lijst van PSK's, MPSK-wachtwoorden en RADIUS-sleutels die je opnieuw moet opzoeken en invullen. Ze
+   en **radio**. Bij een controller wordt elke virtual-ap die in een AP-groep staat een WLAN, en zie je ook de
+   **AP-groepen** (elke groep met andere SSID's of radio wordt in new Central een eigen site of groep).
+5. **Aandachtspunten** bovenaan, bv. het AP-subnet dat in ClearPass moet (met AOS 10 stuurt elke AP zelf RADIUS), een
+   VLAN zonder naam, VLAN-toewijzing op MAC-adres, Cloud Guest die niet meer gebruikt wordt. Bij een controller ook:
+   getunnelde SSID's (zonder gateway worden ze bridged), VLAN-pools en de interne captive portal die verdwijnt.
+6. **Geheimen**: de lijst van PSK's, MPSK-wachtwoorden en RADIUS-sleutels die je opnieuw moet opzoeken en invullen. Ze
    staan versleuteld in de configuratie en komen nooit in het resultaat; afvinken wat je gevonden hebt.
-6. **Niet vertaald**: uitgeschakelde SSID's, ongebruikte servers en rollen, en onderdelen zonder tegenhanger in AOS 10,
+7. **Niet vertaald**: uitgeschakelde SSID's, ongebruikte servers en rollen, en onderdelen zonder tegenhanger in AOS 10,
    met de reden.
-7. **Rapport downloaden (HTML)** geeft het geheel als bouwplan, af te drukken als PDF. Elke tabel kan ook naar CSV.
+8. **Rapport downloaden (HTML)** geeft het geheel als bouwplan, af te drukken als PDF. Elke tabel kan ook naar CSV.
 
 De tekst en het resultaat blijven enkel in de pagina; herladen wist ze. Aanmaken in new Central via de API volgt later.
 

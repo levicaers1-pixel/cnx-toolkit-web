@@ -618,5 +618,13 @@
   "Niets in deze configuratie.": "Nothing in this configuration.",
   "Voorstel voor new Central": "Proposal for new Central",
   "AOS {0} · {1} APs · land {2} · NTP {3}": "AOS {0} · {1} APs · country {2} · NTP {3}",
-  "Aandachtspunten": "Points of attention"
+  "Aandachtspunten": "Points of attention",
+  "Soort configuratie": "Configuration type",
+  "Virtual controller (Instant AP)": "Virtual controller (Instant AP)",
+  "Controller (AOS 8)": "Controller (AOS 8)",
+  "Plak de running-config van een AOS-8 controller (Mobility Controller of managed device) en zie wat er in new Central als profiel moet komen: per virtual-ap een WLAN, met Named VLANs, rollen, RADIUS-servers, captive portals, AP-groepen en radio. Met de lijst van geheimen die je opnieuw moet invullen, en wat niet vertaald wordt. Er wordt niets gewijzigd; aanmelden is niet nodig.": "Paste the running-config of an AOS 8 controller (Mobility Controller or managed device) and see what has to become a profile in new Central: one WLAN per virtual-ap, with Named VLANs, roles, RADIUS servers, captive portals, AP groups and radio. With the list of secrets you have to enter again, and what is not translated. Nothing is changed; no sign-in needed.",
+  "Op een standalone controller of op de managed device zelf: show running-config. Met een Mobility Conductor: op de conductor naar de node van de controller gaan (cd /md/...) en show configuration effective detail, zodat ook wat van hogere nodes komt erbij staat. De prompt en de lijnen met ! mogen erbij staan.": "On a standalone controller or on the managed device itself: show running-config. With a Mobility Conductor: on the conductor go to the controller's node (cd /md/...) and run show configuration effective detail, so what comes from higher nodes is included too. The prompt and the lines with ! may stay in.",
+  "Elke AP-groep met andere SSID's of radio-instellingen wordt in new Central een eigen site of groep met eigen profielen.": "Every AP group with different SSIDs or radio settings becomes its own site or group with its own profiles in new Central.",
+  "Radio": "Radio",
+  "Controller · AOS {0} · {1} AP-groepen · land {2} · NTP {3}": "Controller · AOS {0} · {1} AP groups · country {2} · NTP {3}"
 }

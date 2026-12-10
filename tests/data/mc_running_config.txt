@@ -1,0 +1,156 @@
+(MC-Demo) [mynode] #show running-config
+Building Configuration...
+version 8.10.0.12
+hostname "MC-Demo"
+clock timezone Brussels 1 0
+country BE
+ntp server 10.10.0.1 iburst
+!
+vlan 21
+vlan 36
+vlan 50
+!
+vlan-name Personeel
+vlan-name Gasten
+vlan-name AP
+vlan Personeel 21
+vlan Gasten 36
+vlan AP 50
+vlan Labo 60,61
+!
+interface gigabitethernet 0/0/0
+   description "uplink"
+   trusted
+   trusted vlan 1-4094
+!
+interface vlan 50
+   ip address 10.50.0.2 255.255.255.0
+!
+netdestination intern
+   network 10.0.0.0 255.0.0.0
+!
+ip access-list session gast-internet
+   user alias intern any deny
+   user any svc-dns permit
+   user any any permit
+!
+ip access-list session allowall
+   any any any permit
+!
+user-role medewerker
+   vlan Personeel
+   access-list session allowall
+!
+user-role gast-logon
+   captive-portal "CP-Gast"
+   access-list session logon-control
+   access-list session captiveportal
+!
+user-role gast
+   access-list session gast-internet
+!
+user-role oud
+   access-list session allowall
+!
+aaa rfc-3576-server "10.1.1.10"
+   key 0a1b2c3d4e5f
+!
+aaa authentication-server radius "CPPM1"
+   host "10.1.1.10"
+   key 0a1b2c3d4e5f60718293
+   nas-identifier "MC-Demo"
+!
+aaa authentication-server radius "CPPM2"
+   host "cppm2.demo.local"
+   key 0a1b2c3d4e5f60718293
+!
+aaa authentication-server radius "Oud"
+   host "10.9.9.9"
+   key 0a1b2c3d4e5f
+!
+aaa server-group "CPPM"
+   auth-server CPPM1 position 1
+   auth-server CPPM2 position 2
+   set role condition Filter-Id equals "medewerker" set-value medewerker
+!
+aaa server-group "CPPM-mac"
+   auth-server CPPM1 position 1
+!
+aaa authentication dot1x "Personeel-dot1x"
+!
+aaa authentication captive-portal "CP-Gast"
+   login-page "https://cppm.demo.local/guest/gast.php"
+   welcome-page "https://www.demo.be"
+!
+aaa authentication captive-portal "CP-Intern"
+   default-role guest
+!
+aaa profile "Personeel-aaa"
+   authentication-dot1x "Personeel-dot1x"
+   dot1x-default-role "medewerker"
+   dot1x-server-group "CPPM"
+!
+aaa profile "Gast-aaa"
+   initial-role "gast-logon"
+   authentication-mac "default"
+   mac-default-role "gast"
+   mac-server-group "CPPM-mac"
+!
+wlan ssid-profile "Personeel-ssid"
+   essid "Demo"
+   opmode wpa2-aes
+!
+wlan ssid-profile "Gast-ssid"
+   essid "Demo_guest"
+!
+wlan ssid-profile "IoT-ssid"
+   essid "Demo_IoT"
+   opmode wpa2-psk-aes
+   wpa-passphrase 0a1b2c3d4e5f60718293a4b5c6d7e8f9
+   hide-ssid
+!
+wlan ssid-profile "Oud-ssid"
+   essid "Demo_oud"
+   opmode wpa2-aes
+!
+wlan virtual-ap "Personeel-vap"
+   aaa-profile "Personeel-aaa"
+   ssid-profile "Personeel-ssid"
+   vlan Personeel
+   forward-mode tunnel
+!
+wlan virtual-ap "Gast-vap"
+   aaa-profile "Gast-aaa"
+   ssid-profile "Gast-ssid"
+   vlan 36
+   forward-mode tunnel
+!
+wlan virtual-ap "IoT-vap"
+   ssid-profile "IoT-ssid"
+   vlan Labo
+   forward-mode bridge
+   allowed-band g
+!
+wlan virtual-ap "Oud-vap"
+   ssid-profile "Oud-ssid"
+   vlan 21
+!
+rf dot11a-radio-profile "Kantoor-a"
+   channel-width 40MHz
+!
+ap system-profile "Kantoor-sys"
+   lms-ip 10.50.0.2
+!
+ids profile "default"
+!
+ap-group "Kantoor"
+   virtual-ap "Personeel-vap"
+   virtual-ap "Gast-vap"
+   virtual-ap "IoT-vap"
+   dot11a-radio-profile "Kantoor-a"
+   ap-system-profile "Kantoor-sys"
+!
+ap-group "Magazijn"
+   virtual-ap "Personeel-vap"
+!
+end

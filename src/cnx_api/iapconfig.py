@@ -1,6 +1,11 @@
-"""Wireless-configuratie vertalen: de running-config van een AOS-8 Instant AP (virtual controller) lezen en tonen wat
-er in new Central (AOS 10) als profiel moet komen: Named VLANs, WLAN's, rollen, RADIUS-servers, captive portals,
-MPSK en RF. Plus de geheimen die je opnieuw moet invullen, en wat niet vertaald wordt.
+"""Wireless-configuratie vertalen: de running-config van een AOS-8 Instant AP (virtual controller) of van een AOS-8
+controller (Mobility Controller / managed device) lezen en tonen wat er in new Central (AOS 10) als profiel moet komen:
+Named VLANs, WLAN's, rollen, RADIUS-servers, captive portals, MPSK en RF. Plus de geheimen die je opnieuw moet
+invullen, en wat niet vertaald wordt.
+
+Een controller verdeelt een SSID over objecten die naar elkaar verwijzen: ap-group -> wlan virtual-ap ->
+wlan ssid-profile + aaa profile -> aaa server-group -> aaa authentication-server. lees_controller volgt die keten en
+geeft dezelfde gegevens als lees, zodat vertaal voor beide hetzelfde voorstel maakt.
 
 Leest enkel tekst; bewaart niets. Versleutelde waarden (passphrases, keys) komen nooit in het resultaat.
 """
@@ -58,6 +63,55 @@ NIET = {
     "rf-band": "band van de virtual controller",
     "clock": "zomertijd: in new Central volgt de tijdzone uit het adres van de site",
 }
+# hetzelfde voor een controller (sleutel: de eerste woorden van het blok, zie _rest_mc)
+NIET_MC = {
+    "interface": "interfaces van de controller: geen tegenhanger, in AOS 10 hangen de APs rechtstreeks aan de switch",
+    "interface vlan": "VLAN-interfaces van de controller: geen tegenhanger zonder gateway",
+    "ip": "IP-instellingen van de controller",
+    "controller-ip": "IP-instellingen van de controller",
+    "masterip": "verbinding met de conductor: verdwijnt met AOS 10",
+    "netdestination": "aliassen in de ACL-regels: in new Central opnieuw als alias, met de hand",
+    "netservice": "services in de ACL-regels: in new Central opnieuw, met de hand",
+    "mgmt-user": "beheeraccounts van de controller",
+    "lc-cluster": "controllercluster: verdwijnt; in AOS 10 enkel bij gateways",
+    "ap system-profile": "AP-systeemprofiel (o.a. LMS-IP): verdwijnt met AOS 10",
+    "ap regulatory-domain-profile": "toegelaten kanalen: in new Central in het RF-profiel",
+    "ap provisioning-profile": "provisioning van de APs: verdwijnt met AOS 10",
+    "ap mesh-radio-profile": "mesh: in new Central apart instellen",
+    "ap wired-port-profile": "bekabelde poorten van de AP: in new Central een AP Uplink- of poortprofiel, met de hand",
+    "ap wired-ap-profile": "bekabelde poorten van de AP: in new Central een AP Uplink- of poortprofiel, met de hand",
+    "ap enet-link-profile": "bekabelde poorten van de AP",
+    "ids": "WIDS/WIPS: in new Central apart",
+    "airgroup": "AirGroup: in new Central apart instellen",
+    "airgroupservice": "AirGroup: in new Central apart instellen",
+    "aaa authentication captive-portal": "interne captive portal van de controller: in new Central opnieuw opzetten",
+    "aaa authentication-server tacacs": "beheer-authenticatie van de controller",
+    "aaa authentication-server ldap": "LDAP-server: in new Central enkel via ClearPass of een andere RADIUS-server",
+    "aaa authentication mgmt": "beheer-authenticatie van de controller",
+    "aaa user-derivation-rules": "rollen of VLAN's op basis van eigenschappen van de client: in new Central via ClearPass of een rol",
+    "aaa derivation-rules": "rollen of VLAN's op basis van eigenschappen van de client: in new Central via ClearPass of een rol",
+    "wlan ht-ssid-profile": "802.11n-instellingen: in AOS 10 standaard",
+    "wlan he-ssid-profile": "802.11ax-instellingen: in AOS 10 standaard",
+    "wlan edca-parameters-profile": "WMM-instellingen: in AOS 10 standaard",
+    "wlan hotspot": "Passpoint/Hotspot 2.0: in new Central apart",
+    "wlan traffic-management-profile": "verkeersbeheer van de controller",
+    "wlan bcn-rpt-req-profile": "802.11k-onderdeel: in het WLAN-profiel van new Central",
+    "wlan rrm-ie-profile": "802.11k-onderdeel: in het WLAN-profiel van new Central",
+    "wlan handover-trigger-profile": "802.11k-onderdeel: in het WLAN-profiel van new Central",
+    "wlan tsm-req-profile": "802.11k-onderdeel: in het WLAN-profiel van new Central",
+    "wlan anqp-venue-name-profile": "Passpoint/Hotspot 2.0: in new Central apart",
+}
+# rollen die AOS 8 zelf meebrengt: niet melden dat ze ontbreken
+INGEBOUWD = {"authenticated", "guest", "logon", "stateful-dot1x", "default-via-role", "default-vpn-role", "guest-logon",
+             "ap-role", "voice", "sys-ap-role", "sys-switch-role"}
+# blokken van een controller die lees_controller zelf verwerkt of die geen melding waard zijn
+MC_VERWERKT = {"aaa authentication dot1x", "aaa authentication mac", "aaa server-group", "aaa profile", "aaa rfc-3576-server",
+               "aaa bandwidth-contract", "wlan virtual-ap", "wlan ssid-profile", "wlan dot11k-profile", "wlan dot11r-profile",
+               "ip access-list", "ap-group", "user-role", "aaa authentication-server radius", "rf dot11a-radio-profile",
+               "rf dot11g-radio-profile", "rf arm-profile", "rf dot11-6GHz-radio-profile", "hostname", "country", "ntp", "clock",
+               "version", "vlan", "vlan-name", "end", "encrypt", "aaa authentication captive-portal"}
+FORWARD_TUNNEL = ("tunnel", "decrypt-tunnel", "split-tunnel")
+SOORTEN = ("vc", "controller")
 
 
 class Fout(ValueError):
@@ -77,8 +131,8 @@ def _blokken(tekst):
     blokken = []
     for r in regels[start:]:
         kaal = r.strip()
-        if not kaal:
-            continue
+        if not kaal or kaal == "!" or kaal.startswith("Building Configuration") or re.match(r"^\([^)]*\)\s*(\[[^\]]*\])?\s*[#>]", kaal):
+            continue                                   # scheidingstekens en de prompt van een controller
         if kaal.startswith(("#", "===", "Output Time", "Command ", "COMMAND=")):
             if kaal.startswith("=== Troubleshooting session completed"):
                 break
@@ -233,6 +287,191 @@ def lees(tekst):
     return c
 
 
+def herken(tekst):
+    """'vc', 'controller' of '' naargelang de blokken die in de configuratie staan."""
+    vc = mc = 0
+    for kop, _k in _blokken(str(tekst or "")[:MAX_TEKST]):
+        w = _woorden(kop)
+        if w[:2] in (["wlan", "access-rule"], ["wlan", "auth-server"]) or (w and w[0] in ("virtual-controller-key", "virtual-controller-country", "allowed-ap")):
+            vc += 1
+        elif w[:2] in (["wlan", "virtual-ap"], ["aaa", "profile"], ["aaa", "server-group"], ["aaa", "authentication-server"]) or (w and w[0] in ("ap-group", "user-role")):
+            mc += 1
+    return "vc" if vc > mc else "controller" if mc else ""
+
+
+def _rest_mc(w):
+    for n in (3, 2, 1):
+        k = " ".join(w[:n])
+        if len(w) >= n and (k in NIET_MC or k in MC_VERWERKT):
+            return k
+    return " ".join(w[:2]) if w[0] in ("aaa", "ap", "wlan", "rf", "ip", "ids") and len(w) > 1 else w[0]
+
+
+def _url(url):
+    """Een captive-portal-URL in de stukken die vertaal verwacht."""
+    m = re.match(r"^(https?)://([^/:]+)(?::(\d+))?(/.*)?$", url or "")
+    if not m:
+        return {"server": "", "poort": "", "url": url or "", "https": False}
+    return {"server": m.group(2), "poort": m.group(3) or "", "url": m.group(4) or "/", "https": m.group(1) == "https"}
+
+
+def lees_controller(tekst):
+    """De configuratie van een AOS-8 controller, in dezelfde vorm als lees (zonder geheimen).
+    Elke virtual-ap wordt een SSID; enkel de virtual-aps die in een ap-group staan, zijn actief."""
+    tekst = str(tekst or "")
+    if len(tekst) > MAX_TEKST:
+        raise Fout(_("te veel tekst"))
+    c = {"naam": "", "versie": "", "land": "", "ntp": [], "tijdzone": "", "aps": [], "vlan_namen": {}, "vlans": {}, "pools": {},
+         "rollen": {}, "ssids": {}, "mpsk": {}, "servers": {}, "portals": {}, "arm": [], "radio": {}, "rest": [], "apgroepen": {},
+         "interne_portals": [], "afleiding": []}
+    ssidp, aaap, groepen, acls, coa, portals_mc, vaps = {}, {}, {}, {}, set(), {}, {}
+    for kop, kinderen in _blokken(tekst):
+        w = _woorden(kop)
+        if not w:
+            continue
+        kw_lijst = [kw for kw in (_woorden(k) for k in kinderen) if kw]
+        if w[0] == "version" and len(w) > 1:
+            c["versie"] = w[1]
+        elif w[0] == "hostname" and len(w) > 1:
+            c["naam"] = " ".join(w[1:])
+        elif w[0] == "country" and len(w) > 1:
+            c["land"] = w[1]
+        elif w[:2] == ["ntp", "server"] and len(w) > 2:
+            c["ntp"].append(w[2])
+        elif w[:2] == ["clock", "timezone"] and len(w) > 2:
+            c["tijdzone"] = " ".join(w[2:])
+        elif w[0] == "vlan-name" and len(w) > 1:
+            c["vlan_namen"].setdefault(w[1], None)
+        elif w[0] == "vlan" and len(w) > 2:
+            if _int(w[2]) is not None:
+                c["vlans"][w[1]] = _int(w[2])
+            else:
+                c["pools"][w[1]] = w[2]                # VLAN-pool: vlan NAAM 20,21 of 20-23
+        elif w[:3] == ["ip", "access-list", "session"] and len(w) > 3:
+            acls[w[3]] = [" ".join(kw) for kw in kw_lijst]
+        elif w[0] == "user-role" and len(w) > 1:
+            r = {"naam": w[1], "vlan": None, "regels": [], "acls": [], "down": None, "up": None, "portal": ""}
+            for kw in kw_lijst:
+                if kw[0] == "access-list" and len(kw) > 2:
+                    r["acls"].append(kw[2])
+                elif kw[0] == "vlan" and len(kw) > 1:
+                    r["vlan"] = kw[1]
+                elif kw[0] == "captive-portal" and len(kw) > 1:
+                    r["portal"] = kw[1]
+            c["rollen"][w[1]] = r
+        elif w[:3] == ["aaa", "authentication-server", "radius"] and len(w) > 3:
+            a = {"naam": w[3], "adres": "", "poort": "", "acct": "", "nas_id": "", "coa": False, "coa_poort": "", "radsec": False,
+                 "sleutel": False, "timeout": ""}
+            for kw in kw_lijst:
+                if kw[0] == "host" and len(kw) > 1:
+                    a["adres"] = kw[1]
+                elif kw[0] == "auth-port" and len(kw) > 1:
+                    a["poort"] = kw[1]
+                elif kw[0] == "acct-port" and len(kw) > 1:
+                    a["acct"] = kw[1]
+                elif kw[0] == "nas-identifier" and len(kw) > 1:
+                    a["nas_id"] = kw[1]
+                elif kw[0] == "enable-radsec":
+                    a["radsec"] = True
+                elif kw[0] == "key":
+                    a["sleutel"] = True
+                elif kw[0] == "timeout" and len(kw) > 1:
+                    a["timeout"] = kw[1]
+            c["servers"][w[3]] = a
+        elif w[:2] == ["aaa", "rfc-3576-server"] and len(w) > 2:
+            coa.add(w[2])
+        elif w[:2] == ["aaa", "server-group"] and len(w) > 2:
+            groepen[w[2]] = {"servers": [kw[1] for kw in kw_lijst if kw[0] == "auth-server" and len(kw) > 1],
+                             "set": [" ".join(kw[1:]) for kw in kw_lijst if kw[0] == "set"]}
+        elif w[:2] == ["aaa", "profile"] and len(w) > 2:
+            p = {}
+            for kw in kw_lijst:
+                if len(kw) > 1 and kw[0] in ("authentication-dot1x", "dot1x-default-role", "dot1x-server-group", "initial-role",
+                                             "authentication-mac", "mac-default-role", "mac-server-group", "user-derivation-rules"):
+                    p[kw[0]] = kw[1]
+            aaap[w[2]] = p
+        elif w[:3] == ["aaa", "authentication", "captive-portal"] and len(w) > 3:
+            p = {"login": "", "redirect": ""}
+            for kw in kw_lijst:
+                if kw[0] == "login-page" and len(kw) > 1:
+                    p["login"] = kw[1]
+                elif kw[0] == "welcome-page" and len(kw) > 1:
+                    p["redirect"] = kw[1]
+            portals_mc[w[3]] = p
+        elif w[:2] == ["wlan", "ssid-profile"] and len(w) > 2:
+            s = {"essid": w[2], "opmode": "opensystem", "verborgen": False, "psk": False, "aan": True, "extra": []}
+            for kw, k in zip(kw_lijst, [k for k in kinderen if k.strip()]):
+                if kw[0] == "essid" and len(kw) > 1:
+                    s["essid"] = " ".join(kw[1:])
+                elif kw[0] == "opmode" and len(kw) > 1:
+                    s["opmode"] = kw[1]
+                elif kw[0] == "hide-ssid":
+                    s["verborgen"] = True
+                elif kw[0] == "wpa-passphrase":
+                    s["psk"] = True
+                elif kw[:2] == ["no", "ssid-enable"]:
+                    s["aan"] = False
+                elif not _geheim(k):
+                    s["extra"].append(k)
+            ssidp[w[2]] = s
+        elif w[:2] == ["wlan", "virtual-ap"] and len(w) > 2:
+            v = {"aan": True, "band": "", "extra": []}
+            for kw, k in zip(kw_lijst, [k for k in kinderen if k.strip()]):
+                if kw[0] in ("aaa-profile", "ssid-profile", "vlan", "forward-mode") and len(kw) > 1:
+                    v[kw[0]] = kw[1]
+                elif kw[:2] == ["no", "vap-enable"]:
+                    v["aan"] = False
+                elif kw[0] == "allowed-band" and len(kw) > 1:
+                    v["band"] = kw[1]
+                elif kw[0] in ("broadcast-filter", "dot11k-profile", "dot11r-profile", "band-steering"):
+                    v["extra"].append(k)
+            vaps[w[2]] = v
+        elif w[0] == "ap-group" and len(w) > 1:
+            c["apgroepen"][w[1]] = {"vaps": [kw[1] for kw in kw_lijst if kw[0] == "virtual-ap" and len(kw) > 1],
+                                    "radio": [" ".join(kw) for kw in kw_lijst if kw[0] in ("dot11a-radio-profile", "dot11g-radio-profile", "dot11-6GHz-radio-profile", "arm-profile")]}
+        elif w[0] == "rf" and len(w) > 1 and w[1] in ("dot11a-radio-profile", "dot11g-radio-profile", "dot11-6GHz-radio-profile", "arm-profile"):
+            c["radio"][" ".join(w[1:3])] = [k for k in kinderen if k.strip() and not _geheim(k)]
+        else:
+            k = _rest_mc(w)
+            if k not in MC_VERWERKT:
+                c["rest"].append(k)
+    for n in list(c["vlan_namen"]):
+        c["vlan_namen"][n] = c["vlans"].get(n)
+    for a in c["servers"].values():
+        a["coa"] = a["adres"] in coa
+    for r in c["rollen"].values():                     # de regels van de rol: de ACL's met hun regels
+        if r["acls"] and set(r["acls"]) <= {"allowall", "v6-allowall"}:
+            r["regels"] = ["any any match any any any permit"]
+        else:
+            r["regels"] = [f"{x}: " + "; ".join(acls[x]) if acls.get(x) else x for x in r["acls"]]
+    for naam, p in portals_mc.items():                 # extern = de login-page is een volledige URL
+        if p["login"].startswith("http"):
+            c["portals"][naam] = dict(_url(p["login"]), naam=naam, redirect=p["redirect"])
+    in_groep = {v for g in c["apgroepen"].values() for v in g["vaps"]}
+    for naam, v in vaps.items():
+        sp = ssidp.get(v.get("ssid-profile", ""), {"essid": v.get("ssid-profile", naam), "opmode": "", "verborgen": False, "psk": False, "aan": True, "extra": []})
+        ap = aaap.get(v.get("aaa-profile", ""), {})
+        servers = []
+        for g in (ap.get("dot1x-server-group"), ap.get("mac-server-group")):
+            for x in groepen.get(g, {}).get("servers", []) if g else []:
+                if x not in servers and x != "Internal":
+                    servers.append(x)
+        rollen = [(ap[k], w) for k, w in (("initial-role", _("initieel")), ("dot1x-default-role", "802.1X"), ("mac-default-role", "MAC")) if ap.get(k)]
+        portal = next((c["rollen"][rn]["portal"] for rn, _w in rollen if rn in c["rollen"] and c["rollen"][rn]["portal"]), "")
+        if portal and portal not in c["portals"]:
+            c["interne_portals"].append((portal, sp["essid"]))
+        set_vlan = [s for g in (ap.get("dot1x-server-group"), ap.get("mac-server-group")) if g for s in groepen.get(g, {}).get("set", [])]
+        if ap.get("user-derivation-rules"):
+            set_vlan.append("user-derivation-rules " + ap["user-derivation-rules"])
+        c["ssids"][naam] = {"profiel": naam, "aan": v["aan"] and sp["aan"] and naam in in_groep, "in_groep": naam in in_groep,
+                            "essid": sp["essid"], "type": "guest" if portal else "", "opmode": sp["opmode"], "vlan": v.get("vlan", ""),
+                            "servers": servers, "banden": [{"a": "5.0", "g": "2.4"}.get(v["band"], "all")] if v["band"] else [],
+                            "zes": False, "verborgen": sp["verborgen"], "portal": f"external profile {portal}" if portal in c["portals"] else "",
+                            "mpsk": "", "set_vlan": set_vlan, "psk": sp["psk"], "extra": sp["extra"] + v["extra"],
+                            "rollen": rollen, "forward": v.get("forward-mode", "tunnel")}
+    return c
+
+
 def _vlan(waarde, namen):
     """(naam, id) van een VLAN zoals het in een SSID of rol staat: een naam of een nummer."""
     if waarde in ("", None):
@@ -254,11 +493,19 @@ def _alles_toe(regels):
     return regels == ["any any match any any any permit"]
 
 
-def vertaal(tekst, tijd=None):
-    """Het voorstel voor new Central, als lijsten voor de schermen en het rapport."""
-    c = lees(tekst)
+def vertaal(tekst, tijd=None, soort="vc"):
+    """Het voorstel voor new Central, als lijsten voor de schermen en het rapport.
+    soort: 'vc' (Instant AP, virtual controller) of 'controller' (AOS-8 controller)."""
+    soort = soort if soort in SOORTEN else "vc"
+    mc = soort == "controller"
+    gezien = herken(tekst)
+    if gezien and gezien != soort:
+        raise Fout(_("Dit lijkt de configuratie van een controller (AOS 8). Kies bovenaan Controller.") if gezien == "controller"
+                   else _("Dit lijkt de configuratie van een Instant AP (virtual controller). Kies bovenaan Virtual controller."))
+    c = lees_controller(tekst) if mc else lees(tekst)
     if not c["ssids"] and not c["rollen"] and not c["servers"]:
-        raise Fout(_("Geen configuratie van een Instant AP gevonden. Plak de uitvoer van show running-config van de virtual controller."))
+        raise Fout(_("Geen configuratie van een controller gevonden. Plak de uitvoer van show running-config van de controller.") if mc
+                   else _("Geen configuratie van een Instant AP gevonden. Plak de uitvoer van show running-config van de virtual controller."))
     namen = {n: i for n, i in c["vlan_namen"].items() if i is not None}
     aan = [s for s in c["ssids"].values() if s["aan"]]
     uit = [s for s in c["ssids"].values() if not s["aan"]]
@@ -267,8 +514,18 @@ def vertaal(tekst, tijd=None):
     def let(ernst, tekst):
         let_op.append({"ernst": ernst, "tekst": tekst})
 
-    # rollen in gebruik: de access-rule met de naam van het SSID-profiel, en de rollen van MPSK-wachtwoorden
-    gebruikt_rollen = {s["profiel"]: _("SSID {essid}", essid=s["essid"]) for s in aan if s["profiel"] in c["rollen"]}
+    # rollen in gebruik: bij een IAP de access-rule met de naam van het SSID-profiel, bij een controller de rollen van het
+    # aaa profile; en de rollen van MPSK-wachtwoorden
+    gebruikt_rollen = {}
+    for s in aan:
+        if "rollen" in s:
+            for rn, hoe in s["rollen"]:
+                if rn in c["rollen"]:
+                    gebruikt_rollen.setdefault(rn, _("SSID {essid} ({hoe})", essid=s["essid"], hoe=hoe))
+                elif rn not in INGEBOUWD:
+                    let("warn", _("SSID {essid} gebruikt rol {rol}, maar die rol staat niet in de configuratie.", essid=s["essid"], rol=rn))
+        elif s["profiel"] in c["rollen"]:
+            gebruikt_rollen[s["profiel"]] = _("SSID {essid}", essid=s["essid"])
     mpsk = []
     for s in aan:
         for m in c["mpsk"].get(s["mpsk"], []) if s["mpsk"] else []:
@@ -288,7 +545,7 @@ def vertaal(tekst, tijd=None):
         naam, nr = _vlan(s["vlan"], namen)
         if nr is not None and not naam:
             zonder.setdefault(nr, []).append(_("SSID {essid}", essid=s["essid"]))
-        elif naam and nr is None:
+        elif naam and nr is None and naam not in c.get("pools", {}) and not re.fullmatch(r"\d+([,-]\d+)+", naam):
             let("bad", _("SSID {essid} gebruikt VLAN {naam}, maar daar staat geen nummer bij.", essid=s["essid"], naam=naam))
     for rnaam, waar in gebruikt_rollen.items():
         r = c["rollen"].get(rnaam)
@@ -325,10 +582,20 @@ def vertaal(tekst, tijd=None):
         wlans.append({"profiel": s["profiel"], "essid": s["essid"], "beveiliging": beveiliging, "vlan": _vlan_tekst(s["vlan"], namen),
                       "banden": banden, "verborgen": _("ja") if s["verborgen"] else "", "portal": s["portal"].replace("external profile ", ""),
                       "servers": ", ".join(x for x in s["servers"] if x != "InternalServer"), "mpsk": s["mpsk"],
-                      "rol": s["profiel"] if rol else "", "extra": "; ".join(extra)})
+                      "rol": ", ".join(f"{rn} ({hoe})" for rn, hoe in s["rollen"]) if "rollen" in s else (s["profiel"] if rol else ""),
+                      "extra": "; ".join(extra)})
+        if mc and s.get("forward") in FORWARD_TUNNEL:
+            let("bad", _("SSID {essid} wordt nu getunneld naar de controller (forward-mode {mode}). Zonder gateway in AOS 10 wordt het bridged: het VLAN moet dan op de switchpoort van elke AP staan, of voorzie gateways.",
+                         essid=s["essid"], mode=s["forward"]))
+        if s["vlan"] in c.get("pools", {}) or re.fullmatch(r"\d+([,-]\d+)+", str(s["vlan"])):
+            let("warn", _("SSID {essid} gebruikt een VLAN-pool ({vlan}). Kies in new Central één VLAN of een VLAN-pool per WLAN.", essid=s["essid"],
+                          vlan=c.get("pools", {}).get(s["vlan"], s["vlan"])))
         if sleutel == "psk":
             geheimen.append({"soort": _("PSK (wachtwoord)"), "naam": s["essid"], "waar": _("SSID {essid}", essid=s["essid"])})
-        if s["set_vlan"]:
+        if s["set_vlan"] and mc:
+            let("warn", _("SSID {essid} kiest een rol of VLAN op basis van eigenschappen van de client ({regel}). Zet dat in new Central via ClearPass (rol of VLAN in het antwoord) of in de rollen van het WLAN-profiel.",
+                          essid=s["essid"], regel="; ".join(s["set_vlan"])))
+        elif s["set_vlan"]:
             let("warn", _("SSID {essid} zet een VLAN op basis van een eigenschap van de client ({regel}). Kijk na of new Central dat in het WLAN-profiel kan; anders via ClearPass of een rol.",
                           essid=s["essid"], regel="; ".join(s["set_vlan"])))
         if s["type"] == "guest" and s["portal"]:
@@ -368,8 +635,13 @@ def vertaal(tekst, tijd=None):
     if servers:
         nas = sorted({s["nas_id"] for s in servers if s["nas_id"]})
         ap_vlan = next(({"naam": n, "id": i} for n, i in namen.items() if n.lower() in ("ap", "aps", "ap-mgmt", "ap_mgmt", "mgmt-ap")), None)
-        let("bad", _("RADIUS komt nu van de virtual controller. Met AOS 10 stuurt elke AP zelf: zet het AP-beheersubnet{vlan} als Network Device in ClearPass, met hetzelfde shared secret en CoA, voor de eerste AP migreert.",
-                     vlan=f" (VLAN {ap_vlan['naam']} {ap_vlan['id']})" if ap_vlan else ""))
+        vlan_t = f" (VLAN {ap_vlan['naam']} {ap_vlan['id']})" if ap_vlan else ""
+        if mc:
+            let("bad", _("RADIUS komt nu van de controller. Met AOS 10 zonder gateway stuurt elke AP zelf: zet het AP-beheersubnet{vlan} als Network Device in ClearPass, met hetzelfde shared secret en CoA, voor de eerste AP migreert.",
+                         vlan=vlan_t))
+        else:
+            let("bad", _("RADIUS komt nu van de virtual controller. Met AOS 10 stuurt elke AP zelf: zet het AP-beheersubnet{vlan} als Network Device in ClearPass, met hetzelfde shared secret en CoA, voor de eerste AP migreert.",
+                         vlan=vlan_t))
         if nas:
             let("warn", _("De servers gebruiken NAS-ID {nas}. Gebruiken ClearPass-regels die NAS-ID, zet hem dan ook in new Central, of pas de regels aan.", nas=", ".join(nas)))
     niet_gebruikt_srv = sorted(set(c["servers"]) - set(gebruikt_srv))
@@ -385,13 +657,28 @@ def vertaal(tekst, tijd=None):
 
     # RF
     rf = [{"onderdeel": "ARM", "instellingen": "; ".join(c["arm"])}] if c["arm"] else []
-    rf += [{"onderdeel": {"dot11g-radio-profile": "2,4 GHz", "dot11a-radio-profile": "5 GHz"}.get(k, k), "instellingen": "; ".join(v)}
+    rf_naam = {"dot11g-radio-profile": "2,4 GHz", "dot11a-radio-profile": "5 GHz", "dot11-6GHz-radio-profile": "6 GHz", "arm-profile": "ARM"}
+    rf += [{"onderdeel": rf_naam.get(k.split(" ")[0], k.split(" ")[0]) + (f" ({k.split(' ', 1)[1]})" if " " in k else ""), "instellingen": "; ".join(v)}
            for k, v in c["radio"].items()]
+
+    # AP-groepen (controller): elke groep is een kandidaat voor een site of een groep in new Central
+    essid_van = {n: x["essid"] for n, x in c["ssids"].items()}
+    apgroepen = [{"naam": n, "ssids": ", ".join(essid_van.get(v, v) for v in g["vaps"]), "radio": "; ".join(g["radio"])}
+                 for n, g in sorted(c.get("apgroepen", {}).items(), key=lambda x: x[0].lower())]
+    if len(apgroepen) > 1:
+        let("info", _("De controller heeft {n} AP-groepen. Elke groep met andere SSID's of radio-instellingen wordt in new Central een eigen site of groep met eigen profielen.",
+                      n=len(apgroepen)))
 
     # niet vertaald
     rest = sorted(set(c["rest"]))
-    niet = [{"wat": r, "reden": _(NIET[r]) if r in NIET else _("geen tegenhanger in de vertaler; kijk na of het nodig is")} for r in rest]
-    niet += [{"wat": _("SSID {essid} (uitgeschakeld)", essid=s["essid"]), "reden": _("staat uit in AOS 8")} for s in uit]
+    redenen = NIET_MC if mc else NIET
+    niet = [{"wat": r, "reden": _(redenen[r]) if r in redenen else _("geen tegenhanger in de vertaler; kijk na of het nodig is")} for r in rest]
+    niet += [{"wat": _("SSID {essid} (uitgeschakeld)", essid=s["essid"]),
+              "reden": _("virtual-ap {vap} staat in geen enkele AP-groep", vap=s["profiel"]) if mc and not s.get("in_groep") else _("staat uit in AOS 8")} for s in uit]
+    for portal, essid in c.get("interne_portals", []):
+        niet.append({"wat": _("captive portal {naam}", naam=portal), "reden": _(NIET_MC["aaa authentication captive-portal"])})
+        let("warn", _("SSID {essid} gebruikt de interne captive portal {naam} van de controller. Die verdwijnt: zet in new Central een captive portal op (bv. ClearPass Guest of Cloud Guest).",
+                      essid=essid, naam=portal))
     niet += [{"wat": _("RADIUS-server {naam}", naam=n), "reden": _("geen actieve SSID gebruikt hem")} for n in niet_gebruikt_srv]
     gebruikt_portals = {p["naam"] for p in portals}
     niet += [{"wat": _("captive portal {naam}", naam=n), "reden": _("geen actieve SSID gebruikt hem")} for n in sorted(set(c["portals"]) - gebruikt_portals)]
@@ -400,11 +687,11 @@ def vertaal(tekst, tijd=None):
         let("info", _("Cloud Guest en Cloud Auth van Classic Central (servers met #guest#, het Passpoint-profiel) staan in de configuratie maar worden niet gebruikt: niet overnemen."))
 
     algemeen = {"naam": c["naam"], "versie": c["versie"], "land": c["land"], "ntp": ", ".join(c["ntp"]), "tijdzone": c["tijdzone"],
-                "aps": len(c["aps"]), "ap_macs": c["aps"]}
+                "aps": len(c["aps"]), "ap_macs": c["aps"], "soort": soort, "apgroepen": len(apgroepen)}
     volgorde = {"bad": 0, "warn": 1, "info": 2}
     let_op.sort(key=lambda x: volgorde[x["ernst"]])
     return {"algemeen": algemeen, "wlans": wlans, "vlans": vlans, "rollen": rollen, "servers": servers, "portals": portals,
-            "mpsk": mpsk, "rf": rf, "geheimen": geheimen, "let_op": let_op, "niet": niet, "taal": huidig(),
+            "mpsk": mpsk, "rf": rf, "apgroepen": apgroepen, "geheimen": geheimen, "let_op": let_op, "niet": niet, "taal": huidig(),
             "tijd": tijd or datetime.datetime.now().isoformat(timespec="seconds"),
             "samen": {"ssids": len(wlans), "ssids_uit": len(uit), "vlans": len(vlans), "rollen": len(rollen), "servers": len(servers),
                       "geheimen": len(geheimen), "let_op": len(let_op)}}
@@ -430,8 +717,13 @@ def rapport_html(r):
     a, s = r["algemeen"], r["samen"]
     titel = _("Wireless-configuratie voor new Central") + (f" · {a['naam']}" if a["naam"] else "")
     kleur = {"bad": "#c4312b", "warn": "#a35d06", "info": "#2457d6"}
-    delen = [f"<h1>{e(titel)}</h1><p class='m'>" + e(_("Vertaald op {tijd} uit de running-config van de virtual controller (AOS {versie}, {aps} APs, land {land}).",
-                                                       tijd=r["tijd"][:16].replace("T", " "), versie=a["versie"] or "?", aps=a["aps"], land=a["land"] or "?")) + "</p>",
+    if a.get("soort") == "controller":
+        bron = _("Vertaald op {tijd} uit de running-config van de controller (AOS {versie}, {n} AP-groepen, land {land}).",
+                 tijd=r["tijd"][:16].replace("T", " "), versie=a["versie"] or "?", n=a.get("apgroepen", 0), land=a["land"] or "?")
+    else:
+        bron = _("Vertaald op {tijd} uit de running-config van de virtual controller (AOS {versie}, {aps} APs, land {land}).",
+                 tijd=r["tijd"][:16].replace("T", " "), versie=a["versie"] or "?", aps=a["aps"], land=a["land"] or "?")
+    delen = [f"<h1>{e(titel)}</h1><p class='m'>" + e(bron) + "</p>",
              "<div class='t'>" + "".join(f"<div><b>{e(v)}</b><span>{e(k)}</span></div>" for k, v in
                                          zip(kop("SSID's", "Named VLANs", "Rollen", "RADIUS-servers", "Geheimen", "Aandachtspunten"),
                                              [s["ssids"], s["vlans"], s["rollen"], s["servers"], s["geheimen"], s["let_op"]])) + "</div>"]
@@ -448,6 +740,8 @@ def rapport_html(r):
               f"<h2>{e(_('RADIUS-servers'))}</h2>", tabel(kop("Naam", "Adres", "Poorten", "CoA", "NAS-ID", "RadSec", "SSID's"),
                                                           [[x["naam"], x["adres"], x["poorten"], x["coa"], x["nas_id"], x["radsec"], x["ssids"]] for x in r["servers"]]),
               f"<h2>{e(_('Captive portals'))}</h2>", tabel(kop("Naam", "URL", "Redirect", "SSID"), [[p["naam"], p["url"], p["redirect"], p["ssid"]] for p in r["portals"]]),
+              *([f"<h2>{e(_('AP-groepen'))}</h2>", tabel(kop("AP-groep", "SSID's", "Radio"), [[g["naam"], g["ssids"], g["radio"]] for g in r["apgroepen"]])]
+                if r.get("apgroepen") else []),
               f"<h2>{e(_('Radio (RF)'))}</h2>", tabel(kop("Onderdeel", "Instellingen"), [[x["onderdeel"], x["instellingen"]] for x in r["rf"]]),
               f"<h2>{e(_('Geheimen om opnieuw in te vullen'))}</h2><p class='m'>" + e(_("Deze waarden staan versleuteld in de configuratie en komen niet mee. Zoek ze op en vul ze in new Central in.")) + "</p>",
               tabel(kop("Soort", "Naam", "Waar"), [[g["soort"], g["naam"], g["waar"]] for g in r["geheimen"]]),
