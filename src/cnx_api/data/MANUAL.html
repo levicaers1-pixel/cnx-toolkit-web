@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CNX Toolkit 0.5.3</title><style>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CNX Toolkit 0.5.4</title><style>
 :root{color-scheme:light;--paper:#f4f6f9;--panel:#fff;--panel2:#f8fafc;--ink:#122033;--ink2:#2b3a4f;--muted:#5f6c7f;--line:#e2e7ee;--accent:#2457d6;--soft:#eaf0fd}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#0e131a;--panel:#161d27;--panel2:#1a2230;--ink:#e7ecf3;--ink2:#c9d2df;--muted:#93a0b4;--line:#253042;--accent:#7aa2ff;--soft:#1c2943}}
 *{box-sizing:border-box}
@@ -18,7 +18,7 @@ code{font-family:"Cascadia Mono",Consolas,monospace;font-size:.88em;background:v
 pre{background:var(--panel2);border:1px solid var(--line);padding:14px 16px;border-radius:10px;overflow:auto}pre code{background:none;padding:0}
 @media (max-width:700px){main{margin:0;border-radius:0;padding:20px 16px}}
 </style></head>
-<body><main><div class="kop"><span class="logo" aria-hidden="true">CNX</span><div><strong>Manual</strong><div class="versie">CNX Toolkit, version 0.5.3</div></div></div>
+<body><main><div class="kop"><span class="logo" aria-hidden="true">CNX</span><div><strong>Manual</strong><div class="versie">CNX Toolkit, version 0.5.4</div></div></div>
 <h1 id="cnx-toolkit">CNX Toolkit</h1>
 <p>Tools to bring network devices into HPE Aruba Networking Central (new Central) and keep them tidy there: onboard
 AOS-CX switches and Mobility Gateways, clean up local overrides, and plan the move from AOS-8 to AOS-10 for access
@@ -259,6 +259,12 @@ reads text: nothing is changed and you do not need to sign in.</p>
 <li><strong>Not translated</strong>: disabled SSIDs, unused servers and roles, and parts without a counterpart in AOS 10, with the
    reason.</li>
 <li><strong>Download report (HTML)</strong> gives the whole as a build plan, printable as PDF. Every table can also go to CSV.</li>
+<li><strong>Translate to CNX profiles</strong> gives a step plan according to the VSG. First the <strong>preparation</strong> (once, for all
+   SSIDs): the AP subnet as Network Device in ClearPass, the Named VLANs, the AP Uplink profile, the Authentication
+   Servers and Server Groups. Then <strong>per SSID</strong>: the roles (with their policy), MPSK passphrases, captive portal, the
+   WLAN profile with all fields (security, Named VLAN, server group, default role), assignment (scope and Device
+   Function Campus Access Point) and testing. Tick off what is done; the step plan can also be downloaded as HTML.
+   Check paths and fields in your version of new Central.</li>
 </ol>
 <p>The text and the result stay only in the page; reloading clears them. Creating in new Central through the API comes
 later.</p>

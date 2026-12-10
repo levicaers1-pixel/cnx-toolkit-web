@@ -793,6 +793,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 res = iapconfig.vertaal(body.get("tekst"), self._klok(), body.get("soort") or "vc")      # de browser houdt het resultaat; de server niets
                 res["rapport"] = iapconfig.rapport_html(res)
+                res["stappenplan"] = iapconfig.stappenplan_html(res)
                 return self._json(res)
             except iapconfig.Fout as e:
                 return self._json({"fout": str(e)}, 400)

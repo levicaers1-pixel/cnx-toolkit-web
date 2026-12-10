@@ -178,6 +178,12 @@ reads text: nothing is changed and you do not need to sign in.
 7. **Not translated**: disabled SSIDs, unused servers and roles, and parts without a counterpart in AOS 10, with the
    reason.
 8. **Download report (HTML)** gives the whole as a build plan, printable as PDF. Every table can also go to CSV.
+9. **Translate to CNX profiles** gives a step plan according to the VSG. First the **preparation** (once, for all
+   SSIDs): the AP subnet as Network Device in ClearPass, the Named VLANs, the AP Uplink profile, the Authentication
+   Servers and Server Groups. Then **per SSID**: the roles (with their policy), MPSK passphrases, captive portal, the
+   WLAN profile with all fields (security, Named VLAN, server group, default role), assignment (scope and Device
+   Function Campus Access Point) and testing. Tick off what is done; the step plan can also be downloaded as HTML.
+   Check paths and fields in your version of new Central.
 
 The text and the result stay only in the page; reloading clears them. Creating in new Central through the API comes
 later.

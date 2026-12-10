@@ -478,7 +478,8 @@ def lees_controller(tekst):
                             "servers": servers, "banden": [{"a": "5.0", "g": "2.4"}.get(v["band"], "all")] if v["band"] else [],
                             "zes": False, "verborgen": sp["verborgen"], "portal": f"external profile {portal}" if portal in c["portals"] else "",
                             "mpsk": "", "set_vlan": set_vlan, "psk": sp["psk"], "extra": sp["extra"] + v["extra"],
-                            "rollen": rollen, "forward": v.get("forward-mode", "tunnel")}
+                            "rollen": rollen, "forward": v.get("forward-mode", "tunnel"),
+                            "groep": ap.get("dot1x-server-group") or ap.get("mac-server-group") or ""}
     return c
 
 
@@ -698,13 +699,193 @@ def vertaal(tekst, tijd=None, soort="vc"):
 
     algemeen = {"naam": c["naam"], "versie": c["versie"], "land": c["land"], "ntp": ", ".join(c["ntp"]), "tijdzone": c["tijdzone"],
                 "aps": len(c["aps"]), "ap_macs": c["aps"], "soort": soort, "apgroepen": len(apgroepen)}
+    cnx = _cnx_plan(c, aan, namen, mc, servers, portals,
+                    next(({"naam": n, "id": i} for n, i in namen.items() if n.lower() in ("ap", "aps", "ap-mgmt", "ap_mgmt", "mgmt-ap")), None))
     volgorde = {"bad": 0, "warn": 1, "info": 2}
     let_op.sort(key=lambda x: volgorde[x["ernst"]])
     return {"algemeen": algemeen, "wlans": wlans, "vlans": vlans, "rollen": rollen, "servers": servers, "portals": portals,
-            "mpsk": mpsk, "rf": rf, "apgroepen": apgroepen, "geheimen": geheimen, "let_op": let_op, "niet": niet, "taal": huidig(),
+            "mpsk": mpsk, "rf": rf, "apgroepen": apgroepen, "geheimen": geheimen, "cnx": cnx, "let_op": let_op, "niet": niet, "taal": huidig(),
             "tijd": tijd or datetime.datetime.now().isoformat(timespec="seconds"),
             "samen": {"ssids": len(wlans), "ssids_uit": len(uit), "vlans": len(vlans), "rollen": len(rollen), "servers": len(servers),
                       "geheimen": len(geheimen), "let_op": len(let_op)}}
+
+
+# beveiliging zoals ze in het WLAN-profiel van new Central heet, met het advies van de VSG
+CNX_BEVEILIGING = {
+    "opensystem": ("Open", "Overweeg Enhanced Open (OWE) met transition mode voor gasten (VSG)."),
+    "enhanced-open": ("Enhanced Open", ""),
+    "wpa2-psk-aes": ("WPA2-Personal", ""),
+    "wpa2-psk-tkip": ("WPA2-Personal", "TKIP is verouderd: gebruik AES."),
+    "wpa-psk-tkip": ("WPA2-Personal", "WPA/TKIP is verouderd: gebruik WPA2 (AES) of WPA3."),
+    "wpa3-sae-aes": ("WPA3-Personal", ""),
+    "mpsk-local": ("MPSK Local", "MPSK werkt niet samen met SAE (WPA3-Personal)."),
+    "mpsk-aes": ("MPSK AES", "De wachtwoorden komen van de RADIUS-server (ClearPass)."),
+    "wpa2-aes": ("WPA2-Enterprise", "De VSG raadt WPA3-Enterprise (CCM 128) aan: compatibel met WPA2-clients."),
+    "wpa2-ccm": ("WPA2-Enterprise", "De VSG raadt WPA3-Enterprise (CCM 128) aan: compatibel met WPA2-clients."),
+    "wpa3-aes-ccm-128": ("WPA3-Enterprise (CCM 128)", ""),
+    "wpa3-cnsa": ("WPA3-Enterprise (CNSA)", ""),
+}
+
+
+def _groepnaam(s, mc):
+    """Naam voor de Authentication Server Group van een SSID: die van de controller, anders RADIUS-<servers>."""
+    servers = [x for x in s["servers"] if x != "InternalServer"]
+    if not servers:
+        return ""
+    if mc and s.get("groep"):
+        return s["groep"]
+    return "RADIUS-" + "-".join(servers)
+
+
+def _cnx_plan(c, aan, namen, mc, servers, portals, ap_vlan):
+    """Stappenplan om de vertaalde configuratie in new Central (CNX) op te zetten: eerst wat alle SSID's delen, daarna
+    per SSID de rollen, het WLAN-profiel, de toewijzing en een test. Volgorde en profielnamen volgens de VSG."""
+    CAP = "Campus Access Point"
+    stap = lambda titel, pad="", velden=(), tips=(): {"titel": titel, "pad": pad, "velden": [[k, v] for k, v in velden if v not in ("", None)], "tips": [t for t in tips if t]}  # noqa: E731
+    srv = {x["naam"]: x for x in servers}
+    groepen = {}
+    for s in aan:
+        g = _groepnaam(s, mc)
+        if g:
+            groepen.setdefault(g, [x for x in s["servers"] if x != "InternalServer"])
+    vlan_ids = {}
+    for s in aan:
+        naam, nr = _vlan(s["vlan"], namen)
+        if nr is not None:
+            vlan_ids[nr] = naam
+        for rn, _h in s.get("rollen", []) or ([(s["profiel"], "")] if s["profiel"] in c["rollen"] else []):
+            r = c["rollen"].get(rn)
+            if r and r["vlan"]:
+                n2, i2 = _vlan(r["vlan"], namen)
+                if i2 is not None:
+                    vlan_ids[i2] = n2
+
+    # voorbereiding: een keer, voor alle SSID's samen
+    voor = []
+    if servers:
+        voor.append(stap(_("ClearPass: de APs als Network Device"), "ClearPass > Configuration > Network > Devices",
+                         [(_("Subnet"), _("het AP-beheersubnet") + (f" (VLAN {ap_vlan['naam']} {ap_vlan['id']})" if ap_vlan else "")),
+                          (_("Shared secret"), _("hetzelfde als nu (zie Geheimen)")), (_("CoA"), _("aan, poort 3799"))],
+                         [_("Met AOS 10 stuurt elke AP zelf RADIUS, niet meer de controller. Doe dit voor de eerste AP migreert.")]))
+    if vlan_ids:
+        voor.append(stap(_("Named VLANs"), "Library > VLANs & Networks > Named VLANs",
+                         [(n or _("(geef een naam)"), str(i)) for i, n in sorted(vlan_ids.items())] +
+                         [(_("Device Function"), CAP), (_("Scope"), _("Global, of de site als de nummers per site verschillen"))],
+                         [_("Elk VLAN moet ook als VLAN-profiel op de switches staan en toegelaten zijn op de switchpoorten van de APs."),
+                          _("Een VLAN zonder naam krijgt hier een naam: WLAN's en rollen verwijzen in new Central naar de naam.")]))
+        voor.append(stap(_("AP Uplink"), "Library > Interfaces > AP Uplink",
+                         [(_("Modus"), "trunk"), (_("Native VLAN"), _("het AP-beheer-VLAN") + (f" ({ap_vlan['id']})" if ap_vlan else "")),
+                          (_("Toegelaten VLAN's"), ", ".join(str(i) for i in sorted(vlan_ids))), (_("Device Function"), CAP), (_("Scope"), "Global")],
+                         [_("Moet overeenkomen met de rol ARUBA-AP (Device Identity) op de access switches.")]))
+    for naam, x in sorted(srv.items()):
+        voor.append(stap(_("Authentication Server {naam}", naam=naam), "Library > Security > Authentication Server",
+                         [(_("Naam"), naam), (_("Type"), "RADIUS with CoA"), (_("Adres"), x["adres"]), (_("Poorten (auth/acct)"), x["poorten"]),
+                          (_("Shared secret"), _("opnieuw invullen (zie Geheimen)")), (_("NAS-ID"), x["nas_id"]), ("RadSec", x["radsec"]),
+                          (_("Device Function"), CAP), (_("Scope"), "Global")],
+                         [_("De naam {adres} moet via DNS op te zoeken zijn vanaf de APs.", adres=x["adres"]) if x["adres"] and not re.fullmatch(r"[\d.]+", x["adres"]) else ""]))
+    for g, leden in sorted(groepen.items()):
+        voor.append(stap(_("Authentication Server Group {naam}", naam=g), "Library > Security > Authentication Server Group",
+                         [(_("Naam"), g), (_("Servers (in volgorde)"), ", ".join(leden)), (_("Device Function"), CAP), (_("Scope"), "Global")]))
+
+    # per SSID
+    groep_van = {}
+    for gnaam, gr in c.get("apgroepen", {}).items():
+        for v in gr["vaps"]:
+            groep_van.setdefault(v, []).append(gnaam)
+    alle_groepen = set(c.get("apgroepen", {}))
+    ssids = []
+    for s in sorted(aan, key=lambda x: x["essid"].lower()):
+        st = []
+        beveiliging, tip_bev = CNX_BEVEILIGING.get(s["opmode"], (OPMODE.get(s["opmode"], (s["opmode"] or "?", ""))[0], ""))
+        vlan = _vlan_tekst(s["vlan"], namen)
+        groep = _groepnaam(s, mc)
+        # rollen: de standaardrol en de rollen die RADIUS of MPSK teruggeeft
+        rol_namen = [rn for rn, _h in s.get("rollen", [])] if "rollen" in s else ([s["profiel"]] if s["profiel"] in c["rollen"] else [])
+        rol_namen += [m["rol"] for m in c["mpsk"].get(s["mpsk"], [])] if s["mpsk"] else []
+        rol_namen = list(dict.fromkeys(r for r in rol_namen if r))
+        standaard = next((rn for rn, h in s.get("rollen", []) if h in ("802.1X", "MAC")), None) if "rollen" in s else (s["profiel"] if s["profiel"] in c["rollen"] else None)
+        if not standaard:
+            standaard = s["essid"].upper().replace(" ", "-") + "-DEFAULT"
+        for rn in rol_namen:
+            r = c["rollen"].get(rn)
+            if not r:
+                st.append(stap(_("Rol {rol}", rol=rn), "Library > Roles", [(_("Naam"), rn)],
+                               [_("Ingebouwde rol van AOS 8: maak een eigen rol met deze naam, of laat ClearPass een andere rol teruggeven.")]))
+                continue
+            alles = _alles_toe(r["regels"])
+            st.append(stap(_("Rol {rol}", rol=rn), "Library > Roles",
+                           [(_("Naam"), rn), ("VLAN", _vlan_tekst(r["vlan"], namen)), (_("Device Function"), CAP), (_("Scope"), _("zoals het WLAN"))],
+                           [_("Policy: alles toelaten.") if alles else _("Policy met deze regels, boven Deny All en sys_allow_all: {regels}", regels="; ".join(r["regels"])),
+                            _("Een rol zonder policy die ernaar verwijst, wordt niet gepusht: kijk na in Library > Roles > References.")]))
+        if not any(rn == standaard for rn in rol_namen):
+            st.append(stap(_("Rol {rol}", rol=standaard), "Library > Roles", [(_("Naam"), standaard), (_("Device Function"), CAP)],
+                           [_("Eigen standaardrol voor dit WLAN (VSG): anders krijgt de rol de naam van het WLAN en alles toegelaten.")]))
+        if s["mpsk"]:
+            ww = c["mpsk"].get(s["mpsk"], [])
+            st.append(stap(_("MPSK-wachtwoorden"), _("in het WLAN-profiel, onder MPSK"),
+                           [(m["naam"], _("rol {rol}", rol=m["rol"] or "-")) for m in ww],
+                           [_("De wachtwoorden zelf staan bij Geheimen: zoek ze op en vul ze opnieuw in.")]))
+        p_naam = s["portal"].replace("external profile ", "") if s["portal"].startswith("external") else ""
+        p = next((x for x in portals if x["naam"] == p_naam and x["ssid"] == s["essid"]), None)
+        if p:
+            st.append(stap(_("Captive portal {naam}", naam=p["naam"]), _("in het WLAN-profiel: captive portal, extern (pad in de UI nakijken)"),
+                           [(_("URL"), p["url"]), (_("Redirect"), p["redirect"])],
+                           [_("Captive portals breken soms door versleutelde DNS of VPN op de client (VSG): test met een echt toestel.")]))
+        tunnel = mc and s.get("forward") in FORWARD_TUNNEL
+        extra = [e for e in s["extra"] if e.split()[0] in ("dtim-period", "broadcast-filter", "a-basic-rates", "g-basic-rates", "dot11k", "dot11v", "dot11r")]
+        st.append(stap(_("WLAN {essid}", essid=s["essid"]), "Library > Wireless > WLAN",
+                       [(_("Profielnaam"), s["essid"]), ("ESSID", s["essid"]), (_("Beveiliging"), beveiliging),
+                        (_("Wachtwoord"), _("opnieuw invullen (zie Geheimen)") if s["psk"] else ""),
+                        ("VLAN", (_("Named VLAN {vlan}", vlan=vlan) if vlan else "")),
+                        (_("Authentication Server Group"), groep), (_("Standaardrol"), standaard),
+                        (_("Forwarding"), _("Bridged") if not tunnel else _("Bridged, of Tunnel met gateways")),
+                        (_("Banden"), ", ".join(_band(b) for b in s["banden"]) or "2,4 + 5 GHz"), (_("Verborgen SSID"), _("ja") if s["verborgen"] else ""),
+                        (_("Extra uit AOS 8"), "; ".join(extra)), (_("Device Function"), CAP)],
+                       [_(tip_bev) if tip_bev else "",
+                        _("Roaming Balanced (VSG): basic rates 12/24, broadcast filtering ARP, 802.11k en OKC aan, 802.11r uit."),
+                        _("Gebruik nooit een tweede WLAN-profiel met dezelfde ESSID: dat geeft een dubbele SSID op dezelfde AP. Wijk af met een override.")]))
+        groepen_ssid = sorted(groep_van.get(s["profiel"], []))
+        tips_scope = []
+        if mc and groepen_ssid and set(groepen_ssid) != alle_groepen:
+            scope = _("Device Group(s) voor AP-groep {groepen}", groepen=", ".join(groepen_ssid))
+            tips_scope.append(_("Niet elke AP-groep zendt dit SSID uit: maak per AP-groep een Device Group (of site) en wijs het WLAN alleen daar toe."))
+        else:
+            scope = _("de site (of Global als elke site het SSID krijgt)")
+        if tunnel:
+            tips_scope.append(_("Kies je Tunnel met gateways: WLAN en rollen op de Device Group van het gateway-cluster, eigen rollen alleen op de gateways (VSG)."))
+        st.append(stap(_("Toewijzen"), _("het WLAN-profiel en de rollen: Assign"),
+                       [(_("Scope"), scope), (_("Device Function"), CAP)], tips_scope + [_("Kijk in de Audit Trail dat de push lukt.")]))
+        st.append(stap(_("Testen"), "",
+                       [(_("Verbinden"), s["essid"]), (_("Verwacht VLAN"), vlan or "-"), (_("Verwachte rol"), standaard)],
+                       [_("Kijk in ClearPass Access Tracker dat de aanvraag van de AP komt en de juiste rol of VLAN teruggeeft.") if groep else "",
+                        _("Test ook de redirect van het portal.") if p else ""]))
+        ssids.append({"essid": s["essid"], "profiel": s["profiel"], "stappen": st})
+    return {"voor": voor, "ssids": ssids}
+
+
+def stappenplan_html(r):
+    """Het stappenplan als HTML-pagina om af te drukken of af te vinken."""
+    e = lambda x: html.escape(str(x if x is not None else ""))  # noqa: E731
+    a, p = r["algemeen"], r["cnx"]
+
+    def blok(st, nr):
+        velden = "".join(f"<tr><th>{e(k)}</th><td>{e(v)}</td></tr>" for k, v in st["velden"])
+        tips = "".join(f"<li>{e(t)}</li>" for t in st["tips"])
+        return (f"<div class='s'><h3><input type='checkbox'> {nr}. {e(st['titel'])}</h3>" + (f"<p class='m'>{e(st['pad'])}</p>" if st["pad"] else "")
+                + (f"<table>{velden}</table>" if velden else "") + (f"<ul>{tips}</ul>" if tips else "") + "</div>")
+    titel = _("Stappenplan voor new Central") + (f" · {a['naam']}" if a["naam"] else "")
+    delen = [f"<h1>{e(titel)}</h1><p class='m'>" + e(_("Profielen volgens de VSG. Eerst de voorbereiding (een keer), daarna per SSID. Kijk paden en velden na in je versie van new Central.")) + "</p>"]
+    if p["voor"]:
+        delen.append(f"<h2>{e(_('Voorbereiding (een keer)'))}</h2>" + "".join(blok(st, i + 1) for i, st in enumerate(p["voor"])))
+    for x in p["ssids"]:
+        delen.append(f"<h2>{e(_('SSID {essid}', essid=x['essid']))}</h2>" + "".join(blok(st, i + 1) for i, st in enumerate(x["stappen"])))
+    css = ("body{font:13px/1.5 'Segoe UI',system-ui,sans-serif;color:#122033;margin:32px auto;max-width:900px;padding:0 16px}"
+           "h1{font-size:22px;margin:0}h2{font-size:17px;margin:28px 0 8px;border-bottom:2px solid #e2e7ee;padding-bottom:4px}"
+           "h3{font-size:14px;margin:0 0 4px}.m{color:#5f6c7f;margin:0 0 6px}.s{border:1px solid #e2e7ee;border-radius:10px;padding:10px 14px;margin:8px 0;break-inside:avoid}"
+           "table{border-collapse:collapse;margin:4px 0}th,td{text-align:left;padding:2px 12px 2px 0;vertical-align:top}th{color:#5f6c7f;font-weight:500}"
+           "ul{margin:6px 0 0;padding-left:18px;color:#5f6c7f}@media print{body{margin:0}}")
+    return (f"<!DOCTYPE html><html lang='{huidig()}'><head><meta charset='utf-8'><title>{e(titel)}</title><style>{css}</style></head>"
+            f"<body>{''.join(delen)}</body></html>")
 
 
 def _band(b):

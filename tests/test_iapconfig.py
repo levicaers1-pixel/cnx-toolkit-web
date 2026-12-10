@@ -146,3 +146,26 @@ def test_prompt_van_een_controller_zonder_trage_regex():
     t = time.time()
     iapconfig._blokken("(" + ")" + " " * 200_000 + "x")
     assert time.time() - t < 1
+
+
+def test_stappenplan_voor_new_central(r, m):
+    p = m["cnx"]
+    voor = [s["titel"] for s in p["voor"]]
+    assert voor[0].startswith("ClearPass") and "Named VLANs" in voor and "Authentication Server Group CPPM" in voor
+    vlans = next(s for s in p["voor"] if s["titel"] == "Named VLANs")
+    assert ["Personeel", "21"] in vlans["velden"]
+    demo = next(x for x in p["ssids"] if x["essid"] == "Demo")
+    titels = [s["titel"] for s in demo["stappen"]]
+    assert titels == ["Rol medewerker", "WLAN Demo", "Toewijzen", "Testen"]
+    wlan = dict(map(tuple, demo["stappen"][1]["velden"]))
+    assert wlan["Beveiliging"] == "WPA2-Enterprise" and wlan["Authentication Server Group"] == "CPPM" and wlan["Standaardrol"] == "medewerker"
+    assert any("Tunnel met gateways" in t for t in demo["stappen"][2]["tips"])
+    iot = next(x for x in p["ssids"] if x["essid"] == "Demo_IoT")
+    assert iot["stappen"][0]["titel"] == "Rol DEMO_IOT-DEFAULT"                  # geen rol in AOS 8: eigen standaardrol
+    toewijzen = dict(map(tuple, iot["stappen"][-2]["velden"]))
+    assert toewijzen["Scope"] == "Device Group(s) voor AP-groep Kantoor"           # Magazijn zendt Demo_IoT niet uit
+    vc = {x["essid"]: x for x in r["cnx"]["ssids"]}
+    assert "MPSK-wachtwoorden" in [s["titel"] for s in vc["Demo"]["stappen"]]
+    assert any(s["titel"].startswith("Captive portal") for s in vc["Demo_guest"]["stappen"])
+    h = iapconfig.stappenplan_html(m)
+    assert h.startswith("<!DOCTYPE html>") and "Voorbereiding (een keer)" in h and "0a1b2c3d" not in h

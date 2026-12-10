@@ -41,6 +41,9 @@ def dynamische_sleutels():
         uit[w] = "iapconfig.NIET"
     for w in iapconfig.NIET_MC.values():
         uit[w] = "iapconfig.NIET_MC"
+    for _b, w in iapconfig.CNX_BEVEILIGING.values():
+        if w:
+            uit[w] = "iapconfig.CNX_BEVEILIGING"
     m = json.load(open(os.path.join(SRC, "data", "aos10-modellen.json"), encoding="utf-8"))
     for soort in ("ap", "controller"):
         for r in m[soort]:

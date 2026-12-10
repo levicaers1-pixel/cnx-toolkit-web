@@ -15,7 +15,7 @@ GEEN_TEKST = {
     "Cluster", "Clusters", "Controller", "Controllers", "Download", "APs", "Device group", "Device groups", "Sites",
     "Device function", "Redundant", "Parameters", "CNX Toolkit", "English", "Nederlands", "NL", "EN", "nl", "en",
     "Client ID", "Client secret", "deviceGroupName", "siteName", "AOS10-gereedheid", "Migratie", "Clusters (",
-    "prefix /", "monitoring + /", "vc", "group", "apgroepen", "ap", "glp", "snap", "Download klantconfig.json", "Stand-by", "Stand", "Soort",
+    "prefix /", "monitoring + /", "vc", "group", "apgroepen", "ap", "glp", "snap", "smooth", "Download klantconfig.json", "Stand-by", "Stand", "Soort",
     # sleutels, ids, waarden en stukjes code (geen tekst voor de gebruiker)
     ' + t.replace(/"/g, ',
     ",;\n]/.test(t) ? '",

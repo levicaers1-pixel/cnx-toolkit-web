@@ -177,6 +177,12 @@ tekst: er wordt niets gewijzigd en je hoeft niet aan te melden.
 7. **Niet vertaald**: uitgeschakelde SSID's, ongebruikte servers en rollen, en onderdelen zonder tegenhanger in AOS 10,
    met de reden.
 8. **Rapport downloaden (HTML)** geeft het geheel als bouwplan, af te drukken als PDF. Elke tabel kan ook naar CSV.
+9. **Vertaal naar CNX-profielen** geeft een stappenplan volgens de VSG. Eerst de **voorbereiding** (een keer, voor alle
+   SSID's): het AP-subnet als Network Device in ClearPass, de Named VLANs, het AP Uplink-profiel, de Authentication
+   Servers en Server Groups. Daarna **per SSID**: de rollen (met hun policy), MPSK-wachtwoorden, captive portal, het
+   WLAN-profiel met alle velden (beveiliging, Named VLAN, server group, standaardrol), toewijzen (scope en Device
+   Function Campus Access Point) en testen. Vink af wat klaar is; het stappenplan kan ook als HTML mee. Kijk paden en
+   velden na in je versie van new Central.
 
 De tekst en het resultaat blijven enkel in de pagina; herladen wist ze. Aanmaken in new Central via de API volgt later.
 

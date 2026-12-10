@@ -1288,24 +1288,24 @@ function renderGlp() {
 
 // ---------------------------------------------------------------- tabblad Wireless-config: IAP-configuratie -> new Central
 // De configuratie en het resultaat blijven enkel in het geheugen van deze pagina (er staan versleutelde geheimen in).
-const IAP = { soort: lezen("iap-soort") === "controller" ? "controller" : "vc", tekst: "", res: null, bezig: false, fout: null, deel: "wlans", st: {}, gevonden: new Set() };
+const IAP = { soort: lezen("iap-soort") === "controller" ? "controller" : "vc", tekst: "", res: null, bezig: false, fout: null, deel: "wlans", st: {}, gevonden: new Set(), cnx: false, cnxDeel: "voor", klaar: new Set() };
 const IAP_ERNST = { bad: "bad", warn: "warn", info: "info" };
 async function iapVertaal() {
   if (!IAP.tekst.trim()) { IAP.fout = vt("Plak eerst de running-config of kies een bestand."); renderIap(); return; }
   IAP.fout = null; IAP.bezig = true; renderIap();
   const r = await post("/api/web/iap/vertaal", { tekst: IAP.tekst, soort: IAP.soort }).catch(e => ({ fout: "Geen antwoord van cnx: " + e }));
   IAP.bezig = false;
-  if (r.fout) IAP.fout = r.fout; else { IAP.res = r; IAP.st = {}; IAP.gevonden = new Set(); IAP.deel = "wlans"; }
+  if (r.fout) IAP.fout = r.fout; else { IAP.res = r; IAP.st = {}; IAP.gevonden = new Set(); IAP.deel = "wlans"; IAP.cnx = false; IAP.cnxDeel = "voor"; IAP.klaar = new Set(); }
   renderIap();
 }
 function iapVergeten() {
-  Object.assign(IAP, { tekst: "", res: null, fout: null, st: {}, gevonden: new Set() });
+  Object.assign(IAP, { tekst: "", res: null, fout: null, st: {}, gevonden: new Set(), cnx: false, klaar: new Set() });
   renderIap();
 }
 function iapSoort(soort) {
   if (IAP.soort === soort) return;
   IAP.soort = soort; opslaan("iap-soort", soort);
-  IAP.res = null; IAP.fout = null; IAP.st = {}; IAP.gevonden = new Set();
+  IAP.res = null; IAP.fout = null; IAP.st = {}; IAP.gevonden = new Set(); IAP.cnx = false; IAP.klaar = new Set();
   renderIap();
 }
 function renderIap() {
@@ -1337,7 +1337,8 @@ function renderIap() {
     IAP.fout ? el("div", { class: "banner bad", style: "margin-top:12px" }, IAP.fout) : "");
   const delen = [invoer];
   if (IAP.res) delen.push(iapResultaat(IAP.res));
-  hertekenen(werk, "iap-" + IAP.soort + "-" + IAP.deel, ...delen);
+  if (IAP.res && IAP.cnx && IAP.res.cnx) delen.push(iapStappenplan(IAP.res));
+  hertekenen(werk, "iap-" + IAP.soort + "-" + IAP.deel + "-" + IAP.cnxDeel, ...delen);
 }
 function iapResultaat(r) {
   const a = r.algemeen, s = r.samen;
@@ -1386,13 +1387,44 @@ function iapResultaat(r) {
       T.items.length ? jtabel({ st, naam: "wireless-" + IAP.deel, items: T.items, kolommen: T.kolommen }) : el("div", { class: "banner info" }, "Niets in deze configuratie."));
   }
   return el("div", { class: "card" }, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Voorstel voor new Central" + (a.naam ? " · " + a.naam : "")), el("span", { class: "sp" }),
-      el("button", { class: "btn primary", onclick: () => bewaarBestand("wireless-new-central" + (a.naam ? "-" + a.naam.replace(/[^A-Za-z0-9._-]+/g, "_") : "") + ".html", r.rapport, "text/html") }, "Rapport downloaden (HTML)")),
+      el("button", { class: "btn", onclick: () => bewaarBestand("wireless-new-central" + (a.naam ? "-" + a.naam.replace(/[^A-Za-z0-9._-]+/g, "_") : "") + ".html", r.rapport, "text/html") }, "Rapport downloaden (HTML)"),
+      el("button", { class: "btn primary", onclick: () => { IAP.cnx = !IAP.cnx; renderIap(); if (IAP.cnx) setTimeout(() => { const k = $("iap-cnx"); k && k.scrollIntoView({ behavior: "smooth", block: "start" }); }, 0); } },
+        IAP.cnx ? "Stappenplan verbergen" : "Vertaal naar CNX-profielen")),
     el("p", { class: "hint" }, a.soort === "controller" ? t("Controller · AOS {0} · {1} AP-groepen · land {2} · NTP {3}", a.versie || "?", a.apgroepen, a.land || "?", a.ntp || "-")
       : t("AOS {0} · {1} APs · land {2} · NTP {3}", a.versie || "?", a.aps, a.land || "?", a.ntp || "-")),
     tegels([["SSID's", s.ssids], ["Named VLANs", s.vlans], ["Rollen", s.rollen], ["RADIUS-servers", s.servers], ["Geheimen", s.geheimen, s.geheimen ? "warn" : ""],
       ["Aandachtspunten", s.let_op, s.let_op ? "warn" : "ok"]]),
     (r.let_op || []).map(x => el("div", { class: "banner " + (IAP_ERNST[x.ernst] || "info") }, x.tekst)),
     nav, inhoud);
+}
+
+// Stappenplan per SSID om de vertaalde configuratie in new Central (CNX) op te zetten. Afvinken wordt niet bewaard.
+function iapStappenplan(r) {
+  const p = r.cnx, a = r.algemeen;
+  const delen = [];
+  if (p.voor.length) delen.push({ id: "voor", label: vt("Voorbereiding"), stappen: p.voor });
+  p.ssids.forEach((x, i) => delen.push({ id: "s" + i, label: x.essid, stappen: x.stappen }));
+  if (!delen.some(d => d.id === IAP.cnxDeel)) IAP.cnxDeel = delen.length ? delen[0].id : "voor";
+  const deel = delen.find(d => d.id === IAP.cnxDeel);
+  const klaar = d => d.stappen.filter((s, i) => IAP.klaar.has(d.id + ":" + i)).length;
+  const nav = el("div", { class: "chips", style: "margin:12px 0 8px" }, delen.map(d => el("button", { class: "chip", "aria-pressed": String(d.id === IAP.cnxDeel),
+    onclick: () => { IAP.cnxDeel = d.id; renderIap(); } }, d.label + " (" + klaar(d) + "/" + d.stappen.length + ")")));
+  const uitleg = IAP.cnxDeel === "voor" ? "Een keer, voor alle SSID's samen: wat de WLAN's nodig hebben moet eerst bestaan."
+    : "In deze volgorde: eerst de rollen, dan het WLAN-profiel, dan toewijzen en testen.";
+  const stappen = deel ? deel.stappen.map((s, i) => {
+    const sl = deel.id + ":" + i, af = IAP.klaar.has(sl);
+    return el("div", { class: "blok", style: "margin:8px 0" + (af ? ";opacity:.6" : "") },
+      el("label", { style: "display:flex;gap:10px;align-items:flex-start;cursor:pointer" },
+        el("input", { type: "checkbox", checked: af, style: "margin-top:3px", onchange: e => { e.target.checked ? IAP.klaar.add(sl) : IAP.klaar.delete(sl); renderIap(); } }),
+        el("div", { style: "flex:1" }, el("strong", {}, (i + 1) + ". " + s.titel), s.pad ? el("div", { class: "hint mono", style: "margin:2px 0 6px" }, s.pad) : "",
+          s.velden.length ? el("div", { style: "display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:13.5px" },
+            s.velden.map(([k, v]) => [el("span", { class: "muted" }, k), el("span", { class: "mono" }, v)]).flat()) : "",
+          s.tips.length ? el("ul", { class: "hint", style: "margin:6px 0 0;padding-left:18px" }, s.tips.map(t => el("li", {}, t))) : "")));
+  }) : [];
+  return el("div", { class: "card", id: "iap-cnx" }, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Stappenplan voor new Central"), el("span", { class: "sp" }),
+      el("button", { class: "btn", onclick: () => bewaarBestand("stappenplan-new-central" + (a.naam ? "-" + a.naam.replace(/[^A-Za-z0-9._-]+/g, "_") : "") + ".html", r.stappenplan, "text/html") }, "Stappenplan downloaden (HTML)")),
+    el("p", { class: "hint" }, "Profielen en volgorde volgens de VSG. Geheimen (wachtwoorden, shared secrets) vul je zelf opnieuw in. Kijk paden en velden na in je versie van new Central; het afvinken wordt niet bewaard."),
+    nav, el("p", { class: "hint", style: "margin:4px 0" }, uitleg), ...stappen);
 }
 
 // ---------------------------------------------------------------- tabblad Voor/na-controle: snapshots nemen en vergelijken

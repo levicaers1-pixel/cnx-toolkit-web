@@ -2,6 +2,13 @@
 
 Versienummers volgen MAJOR.MINOR.PATCH.
 
+## 0.5.4 (2026-12-10)
+
+- Wireless-config: knop **Vertaal naar CNX-profielen** met een stappenplan per SSID voor new Central, volgens de VSG.
+  Eerst de voorbereiding (een keer): ClearPass Network Device voor het AP-subnet, Named VLANs, AP Uplink,
+  Authentication Servers en Server Groups. Daarna per SSID: rollen (met policy), MPSK, captive portal, het WLAN-profiel
+  met alle velden, toewijzen (scope en Device Function) en testen. Af te vinken en te downloaden als HTML.
+
 ## 0.5.3 (2026-12-10)
 
 - Lijsten springen niet meer naar boven: na een vinkje (of een andere klik) blijft de scrollbalk van de tabel op dezelfde

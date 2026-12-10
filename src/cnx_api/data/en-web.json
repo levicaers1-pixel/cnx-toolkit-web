@@ -626,5 +626,13 @@
   "Op een standalone controller of op de managed device zelf: show running-config. Met een Mobility Conductor: op de conductor naar de node van de controller gaan (cd /md/...) en show configuration effective detail, zodat ook wat van hogere nodes komt erbij staat. De prompt en de lijnen met ! mogen erbij staan.": "On a standalone controller or on the managed device itself: show running-config. With a Mobility Conductor: on the conductor go to the controller's node (cd /md/...) and run show configuration effective detail, so what comes from higher nodes is included too. The prompt and the lines with ! may stay in.",
   "Elke AP-groep met andere SSID's of radio-instellingen wordt in new Central een eigen site of groep met eigen profielen.": "Every AP group with different SSIDs or radio settings becomes its own site or group with its own profiles in new Central.",
   "Radio": "Radio",
-  "Controller · AOS {0} · {1} AP-groepen · land {2} · NTP {3}": "Controller · AOS {0} · {1} AP groups · country {2} · NTP {3}"
+  "Controller · AOS {0} · {1} AP-groepen · land {2} · NTP {3}": "Controller · AOS {0} · {1} AP groups · country {2} · NTP {3}",
+  "Stappenplan verbergen": "Hide step plan",
+  "Vertaal naar CNX-profielen": "Translate to CNX profiles",
+  "Voorbereiding": "Preparation",
+  "Een keer, voor alle SSID's samen: wat de WLAN's nodig hebben moet eerst bestaan.": "Once, for all SSIDs together: what the WLANs need must exist first.",
+  "In deze volgorde: eerst de rollen, dan het WLAN-profiel, dan toewijzen en testen.": "In this order: first the roles, then the WLAN profile, then assign and test.",
+  "Stappenplan voor new Central": "Step plan for new Central",
+  "Stappenplan downloaden (HTML)": "Download step plan (HTML)",
+  "Profielen en volgorde volgens de VSG. Geheimen (wachtwoorden, shared secrets) vul je zelf opnieuw in. Kijk paden en velden na in je versie van new Central; het afvinken wordt niet bewaard.": "Profiles and order according to the VSG. You enter secrets (passphrases, shared secrets) again yourself. Check paths and fields in your version of new Central; the ticks are not saved."
 }
