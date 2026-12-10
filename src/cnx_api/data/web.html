@@ -539,6 +539,16 @@ function bewaarBestand(naam, tekst, soort, bom = true) {
 async function cget(pad) {
   try { return await get(pad); } catch (e) { return { fout: "Geen antwoord van cnx: " + e }; }
 }
+// Een werkvlak opnieuw tekenen zonder dat het naar boven springt: de scrollpositie van het werkvlak en van elke
+// tabel met eigen scrollbalk (.tabelbox) blijft staan, zolang hetzelfde scherm getoond wordt (zelfde sleutel).
+function hertekenen(werk, sleutel, ...delen) {
+  const zelfde = werk._sleutel === sleutel;
+  const sc = werk.scrollTop, boxen = [...werk.querySelectorAll(".tabelbox")].map(b => [b.scrollTop, b.scrollLeft]);
+  werk.replaceChildren(...delen);
+  werk._sleutel = sleutel;
+  werk.scrollTop = sc;
+  if (zelfde) werk.querySelectorAll(".tabelbox").forEach((b, i) => { if (boxen[i]) { b.scrollTop = boxen[i][0]; b.scrollLeft = boxen[i][1]; } });
+}
 function nietAangemeld(werk) {
   werk.replaceChildren(el("div", { class: "card" }, el("h2", {}, "Aanmelden nodig"),
     el("p", { class: "lead" }, "Dit tabblad leest gegevens uit new Central. Meld eerst aan."),
@@ -685,7 +695,6 @@ function onbStapper() {
 function renderOnb() {
   const werk = $("werk-onboard");
   if (!werk) return;
-  const sc = werk.scrollTop;
   const kop = el("div", {}, el("h2", { style: "margin:0 0 4px" }, "Switches en gateways onboarden"),
     el("p", { class: "lead", style: "margin:0 0 14px" }, "Lees de switches en gateways van een device group uit new Central en maak het bestand dat je in Central importeert (aliassen: beheer-IP en hostname per toestel). Er wordt niets gewijzigd in Central."));
   let inhoud;
@@ -693,8 +702,7 @@ function renderOnb() {
   else if (ONB.stap === 1) inhoud = onbStap1();
   else if (ONB.stap === 2) inhoud = onbStap2();
   else inhoud = onbStap3();
-  werk.replaceChildren(el("div", { class: "card" }, kop, STATUS.aangemeld ? onbStapper() : "", inhoud));
-  werk.scrollTop = sc;
+  hertekenen(werk, "onb-" + ONB.stap + "-" + ONB.groep, el("div", { class: "card" }, kop, STATUS.aangemeld ? onbStapper() : "", inhoud));
 }
 
 function onbStap1() {
@@ -897,9 +905,7 @@ function renderOvr() {
             t["enkel lokaal"] ? el("span", { class: "pill bad" }, t["enkel lokaal"] + " alleen hier") : "",
             !t["verschilt"] && !t["gelijk"] && !t["enkel lokaal"] ? el("span", { class: "pill ok" }, "in orde") : "") : null),
         el("span", { class: "dot " + (x.status === "ONLINE" ? "ok" : "bad"), style: "margin-top:6px", title: x.status || "" })); })].filter(Boolean));
-  const sc = werk.scrollTop;
-  werk.replaceChildren(el("div", { class: "card" }, ovrInhoud()));
-  werk.scrollTop = sc;
+  hertekenen(werk, "ovr-" + (OVR.gekozen || ""), el("div", { class: "card" }, ovrInhoud()));
 }
 function ovrUitleg() {
   return el("div", { class: "uitleg", style: "margin-top:0" }, Object.entries(OVR_STATUS).map(([k, [cls, t]]) =>
@@ -1169,7 +1175,7 @@ function glpVoorbeeld() {
 function renderGlp() {
   const werk = $("werk-glp");
   if (!werk) return;
-  const sc = werk.scrollTop, aan = !!STATUS.glp;
+  const aan = !!STATUS.glp;
   // Met een API-client van het GreenLake-platform volstaat de aanmelding rechtsboven: eerst die proberen.
   if (STATUS.aangemeld && !aan && !GLP.nietDelen && GLP.centraal === null) {
     GLP.centraal = "bezig";
@@ -1277,8 +1283,7 @@ function renderGlp() {
         el("tbody", {}, res.map(x => el("tr", {}, el("td", { class: "mono" }, x.serial), velden.map(v => el("td", {}, cel(x[v]))),
           el("td", { style: "white-space:normal" }, [...new Set(velden.map(v => x[v]).filter(m => m && m !== "ok"))].join("; ")))))))));
   }
-  werk.replaceChildren(...delen);
-  werk.scrollTop = sc;
+  hertekenen(werk, "glp", ...delen);
 }
 
 // ---------------------------------------------------------------- tabblad Wireless-config: IAP-configuratie -> new Central
@@ -1306,7 +1311,6 @@ function iapSoort(soort) {
 function renderIap() {
   const werk = $("werk-iap");
   if (!werk) return;
-  const sc = werk.scrollTop;
   const kies = el("input", { type: "file", accept: ".txt,.log,.cfg,.conf", hidden: true, "aria-label": "Configuratiebestand", onchange: async e => {
     const f = e.target.files[0]; e.target.value = "";
     if (f) { IAP.tekst = await f.text(); IAP.res = null; renderIap(); }
@@ -1333,8 +1337,7 @@ function renderIap() {
     IAP.fout ? el("div", { class: "banner bad", style: "margin-top:12px" }, IAP.fout) : "");
   const delen = [invoer];
   if (IAP.res) delen.push(iapResultaat(IAP.res));
-  werk.replaceChildren(...delen);
-  werk.scrollTop = sc;
+  hertekenen(werk, "iap-" + IAP.soort + "-" + IAP.deel, ...delen);
 }
 function iapResultaat(r) {
   const a = r.algemeen, s = r.samen;
@@ -1461,7 +1464,7 @@ function renderSnap() {
     SNAP.keuzes = null;
     cget("/api/web/ov/keuzes").then(k => { SNAP.keuzes = k.fout ? { sites: [] } : k; renderSnap(); });
   }
-  const sc = werk.scrollTop, index = snapIndex();
+  const index = snapIndex();
   const laad = el("input", { type: "file", accept: ".json", hidden: true, "aria-label": "Snapshot laden", onchange: e => { if (e.target.files[0]) snapImporteer(e.target.files[0]); e.target.value = ""; } });
   const neem = el("div", { class: "card" }, el("h2", {}, "Voor/na-controle"),
     el("p", { class: "lead" }, "Leg voor een change of migratie de stand van het netwerk vast, en daarna nog eens. De vergelijking toont welke toestellen offline gingen, welke poorten down gingen of een andere buur kregen en op welke SSID's de clients wegvielen. De toolkit leest enkel; er wordt niets gewijzigd."),
@@ -1496,8 +1499,7 @@ function renderSnap() {
       el("span", { class: "hint" }, "Kies links de snapshot van voor en die van na de wijziging.")));
   const delen = [neem, lijst];
   if (SNAP.vgl) delen.push(snapResultaat(SNAP.vgl));
-  werk.replaceChildren(...delen);
-  werk.scrollTop = sc;
+  hertekenen(werk, "snap", ...delen);
 }
 function snapResultaat(r) {
   const n = r.ernst || {}, v = r.voor, a = r.na;
@@ -1596,7 +1598,6 @@ function renderAos8() {
   if (!werk) return;
   if (!AOS8.res && !AOS8.gekeken) aos8LaadLaatste();
   const laad = el("input", { type: "file", accept: ".json", hidden: true, "aria-label": "Migratiebestand laden", onchange: e => { if (e.target.files[0]) aos8Importeer(e.target.files[0]); e.target.value = ""; } });
-  const sc = werk.scrollTop;
   const gekozen = el("div", { class: "gekozen" }, AOS8.bestanden.length ? AOS8.bestanden.map(b => el("span", { class: "mono" }, b.naam)) : el("span", { class: "muted" }, "Nog geen bestand gekozen"));
   const kies = el("input", { type: "file", multiple: true, accept: ".xlsx,.csv,.txt,.log", hidden: true, "aria-label": "AOS-8-inventaris", onchange: async e => {
     const lijst = [];
@@ -1631,8 +1632,7 @@ function renderAos8() {
     if (AOS8.geladen) delen.push(el("div", { class: "banner info", style: "max-width:1180px;margin:0 auto 16px" }, "Inventaris van " + (AOS8.res.klant || "deze klant") + " geladen, ingelezen op " + AOS8.geladen.slice(0, 16).replace("T", " ") + "."));
     delen.push(aos8Resultaat(AOS8.res), aos8PlanKaart(AOS8.res), aos8Afwerking(AOS8.res));
   }
-  werk.replaceChildren(...delen);
-  werk.scrollTop = sc;
+  hertekenen(werk, "ap", ...delen);
 }
 function aos8Resultaat(r) {
   const s = r.samenvatting;

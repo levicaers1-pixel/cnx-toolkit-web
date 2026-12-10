@@ -2,6 +2,11 @@
 
 Versienummers volgen MAJOR.MINOR.PATCH.
 
+## 0.5.3 (2026-12-10)
+
+- Lijsten springen niet meer naar boven: na een vinkje (of een andere klik) blijft de scrollbalk van de tabel op dezelfde
+  hoogte. Geldt voor Onboarden, Overrides, GreenLake Onboarding, Voor/na-controle, AP-migratie en Wireless-config.
+
 ## 0.5.2 (2026-12-10)
 
 - Wireless-config: de prompt van een controller wordt herkend zonder reguliere expressie. Een lange regel kon de
