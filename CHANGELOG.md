@@ -2,7 +2,7 @@
 
 Versienummers volgen MAJOR.MINOR.PATCH.
 
-## Nog niet uitgebracht
+## 0.5.1 (2026-12-10)
 
 - **Wireless-config** kent nu ook de configuratie van een AOS-8 controller (Mobility Controller of managed device). Kies
   bovenaan *Virtual controller* of *Controller*. Bij een controller volgt de vertaler de keten ap-group -> virtual-ap ->
