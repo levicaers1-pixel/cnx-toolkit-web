@@ -137,3 +137,12 @@ def test_controller_via_de_server(server):
     st, b = vraag(server + "/api/web/iap/vertaal", {"tekst": MC, "soort": "controller"})
     assert st == 200 and json.loads(b)["samen"]["ssids"] == 3
     assert vraag(server + "/api/web/iap/vertaal", {"tekst": MC})[0] == 400
+
+
+def test_prompt_van_een_controller_zonder_trage_regex():
+    assert iapconfig._prompt("(MC-Demo) [mynode] #show running-config") and iapconfig._prompt("(MC1) >")
+    assert not iapconfig._prompt("(geen prompt) tekst") and not iapconfig._prompt("hostname x")
+    import time
+    t = time.time()
+    iapconfig._blokken("(" + ")" + " " * 200_000 + "x")
+    assert time.time() - t < 1

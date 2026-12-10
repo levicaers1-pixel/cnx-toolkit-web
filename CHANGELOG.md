@@ -2,6 +2,11 @@
 
 Versienummers volgen MAJOR.MINOR.PATCH.
 
+## 0.5.2 (2026-12-10)
+
+- Wireless-config: de prompt van een controller wordt herkend zonder reguliere expressie. Een lange regel kon de
+  vertaler zeer traag maken (CodeQL py/polynomial-redos in 0.5.1). Gebruik 0.5.2 in plaats van 0.5.1.
+
 ## 0.5.1 (2026-12-10)
 
 - **Wireless-config** kent nu ook de configuratie van een AOS-8 controller (Mobility Controller of managed device). Kies

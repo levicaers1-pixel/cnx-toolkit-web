@@ -131,7 +131,7 @@ def _blokken(tekst):
     blokken = []
     for r in regels[start:]:
         kaal = r.strip()
-        if not kaal or kaal == "!" or kaal.startswith("Building Configuration") or re.match(r"^\([^)]*\)\s*(\[[^\]]*\])?\s*[#>]", kaal):
+        if not kaal or kaal == "!" or kaal.startswith("Building Configuration") or _prompt(kaal):
             continue                                   # scheidingstekens en de prompt van een controller
         if kaal.startswith(("#", "===", "Output Time", "Command ", "COMMAND=")):
             if kaal.startswith("=== Troubleshooting session completed"):
@@ -143,6 +143,16 @@ def _blokken(tekst):
         else:
             blokken.append((kaal, []))
     return blokken
+
+
+def _prompt(kaal):
+    """De prompt van een controller: (naam) #..., (naam) [node] #... of (naam) >... (zonder regex: geen ReDoS)."""
+    if not kaal.startswith("(") or ")" not in kaal:
+        return False
+    rest = kaal[kaal.index(")") + 1:].lstrip()
+    if rest.startswith("[") and "]" in rest:
+        rest = rest[rest.index("]") + 1:].lstrip()
+    return rest[:1] in ("#", ">")
 
 
 def _geheim(regel):
