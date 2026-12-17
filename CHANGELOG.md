@@ -2,6 +2,13 @@
 
 Versienummers volgen MAJOR.MINOR.PATCH.
 
+## 0.5.5 (2026-12-17)
+
+- Geen *SyntaxError: Unexpected token '<'* meer. Krijgt de browser een HTML-foutpagina van de hosting (bv. Azure terwijl
+  de server opnieuw opstart, HTTP 502/503/504), dan probeert hij het na 3 seconden een keer opnieuw, en anders volgt
+  een duidelijke melding met de HTTP-status. De server beantwoordt ook elke onverwachte fout als JSON (met het pad en
+  het type in de log), in plaats van de verbinding af te breken.
+
 ## 0.5.4 (2026-12-10)
 
 - Wireless-config: knop **Vertaal naar CNX-profielen** met een stappenplan per SSID voor new Central, volgens de VSG.

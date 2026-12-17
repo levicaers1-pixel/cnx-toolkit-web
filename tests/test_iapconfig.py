@@ -169,3 +169,11 @@ def test_stappenplan_voor_new_central(r, m):
     assert any(s["titel"].startswith("Captive portal") for s in vc["Demo_guest"]["stappen"])
     h = iapconfig.stappenplan_html(m)
     assert h.startswith("<!DOCTYPE html>") and "Voorbereiding (een keer)" in h and "0a1b2c3d" not in h
+
+
+def test_onverwachte_fout_geeft_json_en_geen_afgebroken_verbinding(server, monkeypatch):
+    def stuk(*a, **k):
+        raise RuntimeError("kapot")
+    monkeypatch.setattr(iapconfig, "vertaal", stuk)
+    st, b = vraag(server + "/api/web/iap/vertaal", {"tekst": "x"})
+    assert st == 500 and "fout" in json.loads(b)

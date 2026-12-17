@@ -246,10 +246,20 @@ function el(tag, attrs, ...kids) {
   for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) e.append(c.nodeType ? c : vt(String(c)));
   return e;
 }
-async function get(p) { const r = await fetch(p + (p.includes("?") ? "&" : "?") + "t=" + T); return r.json(); }
+// Antwoorden van de toolkit zijn altijd JSON. Een HTML-pagina komt van de hosting ervoor (Azure), bv. terwijl de server
+// opnieuw opstart (502/503/504): dan een keer opnieuw proberen, en anders een duidelijke melding in plaats van een JSON-fout.
+const TIJDELIJK = [502, 503, 504];
+const isJson = r => (r.headers.get("Content-Type") || "").includes("application/json");
+async function metHerkansing(doe) {
+  let r = await doe();
+  if (!isJson(r) && TIJDELIJK.includes(r.status)) { await new Promise(ok => setTimeout(ok, 3000)); r = await doe(); }
+  if (isJson(r)) return r.json();
+  throw t("de server gaf een onverwacht antwoord (HTTP {0}). Meestal start hij net opnieuw op: probeer het over enkele seconden opnieuw.", r.status);
+}
+async function get(p) { return metHerkansing(() => fetch(p + (p.includes("?") ? "&" : "?") + "t=" + T)); }
 async function post(p, b) {
-  const r = await fetch(p, { method: "POST", headers: { "Content-Type": "application/json", "X-Token": T, "X-Tijd": lokaleTijd() }, body: JSON.stringify(b) });
-  return r.json();
+  const tekst = JSON.stringify(b);
+  return metHerkansing(() => fetch(p, { method: "POST", headers: { "Content-Type": "application/json", "X-Token": T, "X-Tijd": lokaleTijd() }, body: tekst }));
 }
 function opslaan(k, v) { try { localStorage.setItem("cnx-web-" + k, v); } catch (e) {} }
 function lezen(k) { try { return localStorage.getItem("cnx-web-" + k); } catch (e) { return null; } }

@@ -630,6 +630,20 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"fout": self._onverwacht(e)}, 500)
 
     def do_GET(self):
+        """Elke onverwachte fout als JSON beantwoorden: anders breekt de verbinding af en toont de hosting ervoor
+        (Azure) een HTML-foutpagina, die de browser niet als JSON kan lezen."""
+        try:
+            self._do_get()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:  # noqa: BLE001
+            sys.stderr.write(f"onverwachte fout in {self.command} {urlparse(self.path).path}: {type(e).__name__}\n")
+            try:
+                self._json({"fout": self._onverwacht(e)}, 500)
+            except Exception:  # noqa: BLE001  (het antwoord was al begonnen of de verbinding is weg)
+                self.close_connection = True
+
+    def _do_get(self):
         u = urlparse(self.path)
         q = parse_qs(u.query)
         if self._voor_alles(u.path):
@@ -730,6 +744,20 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"fout": _("onbekend")}, 404)
 
     def do_POST(self):
+        """Elke onverwachte fout als JSON beantwoorden: anders breekt de verbinding af en toont de hosting ervoor
+        (Azure) een HTML-foutpagina, die de browser niet als JSON kan lezen."""
+        try:
+            self._do_post()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:  # noqa: BLE001
+            sys.stderr.write(f"onverwachte fout in {self.command} {urlparse(self.path).path}: {type(e).__name__}\n")
+            try:
+                self._json({"fout": self._onverwacht(e)}, 500)
+            except Exception:  # noqa: BLE001  (het antwoord was al begonnen of de verbinding is weg)
+                self.close_connection = True
+
+    def _do_post(self):
         u = urlparse(self.path)
         # Eerst de body lezen (binnen de grens), ook als de aanvraag straks geweigerd wordt: anders breekt de
         # verbinding af voor de browser het antwoord leest.

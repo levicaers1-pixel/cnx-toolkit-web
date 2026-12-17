@@ -634,5 +634,6 @@
   "In deze volgorde: eerst de rollen, dan het WLAN-profiel, dan toewijzen en testen.": "In this order: first the roles, then the WLAN profile, then assign and test.",
   "Stappenplan voor new Central": "Step plan for new Central",
   "Stappenplan downloaden (HTML)": "Download step plan (HTML)",
-  "Profielen en volgorde volgens de VSG. Geheimen (wachtwoorden, shared secrets) vul je zelf opnieuw in. Kijk paden en velden na in je versie van new Central; het afvinken wordt niet bewaard.": "Profiles and order according to the VSG. You enter secrets (passphrases, shared secrets) again yourself. Check paths and fields in your version of new Central; the ticks are not saved."
+  "Profielen en volgorde volgens de VSG. Geheimen (wachtwoorden, shared secrets) vul je zelf opnieuw in. Kijk paden en velden na in je versie van new Central; het afvinken wordt niet bewaard.": "Profiles and order according to the VSG. You enter secrets (passphrases, shared secrets) again yourself. Check paths and fields in your version of new Central; the ticks are not saved.",
+  "de server gaf een onverwacht antwoord (HTTP {0}). Meestal start hij net opnieuw op: probeer het over enkele seconden opnieuw.": "the server gave an unexpected answer (HTTP {0}). Usually it is just restarting: try again in a few seconds."
 }
