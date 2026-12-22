@@ -29,7 +29,8 @@ def test_toestellen_met_huidige_functie(central):
 
 def test_plan_toont_wat_enkel_op_de_oude_functie_staat(central):
     p = functie.plan([{"serial": "SG00TEST01", "functie": "CORE_SWITCH"}])
-    a = p["acties"][0]
+    assert p["acties"] == []                       # een switch met een functie: Central weigert dat, dus manueel
+    a = p["manueel"][0]
     weg = {(x["type"], x["scope"]) for x in a["weg"]}
     assert ("system-info", "Global") in weg and ("local-management", "Toestel") in weg
     assert not any(x["instantie"] == "ORG_Hostname" for x in a["weg"])      # geldt voor ALL
@@ -46,6 +47,7 @@ def test_plan_weigert_verkeerde_soort_en_slaat_gelijke_over(central):
 
 
 def test_uitvoeren_wijst_toe_en_leest_terug(central):
+    nep_central.SWITCHES[0]["deviceFunction"] = "-"
     p = functie.plan([{"serial": "SG00TEST01", "functie": "CORE_SWITCH"}, {"serial": "SG00TEST02", "functie": "AGG_SWITCH"}])
     res = functie.uitvoeren(p["acties"])
     assert [r["resultaat"] for r in res] == ["ok", "ok"]
@@ -60,7 +62,7 @@ def test_uitvoeren_hoogstens_50_per_keer(central, monkeypatch):
 
 
 def test_een_onbekend_toestel_houdt_de_andere_niet_tegen(central):
-    acties = functie.plan([{"serial": "SG00TEST01", "functie": "CORE_SWITCH"}])["acties"]
+    acties = functie.plan([{"serial": "SG00TEST02", "functie": "CORE_SWITCH"}])["acties"]
     acties.append({"serial": "WEG1", "leden": ["WEG1"], "nieuw": "CORE_SWITCH"})
     res = functie.uitvoeren(acties)
     assert res[0]["resultaat"] == "ok" and "Device info not found" in res[1]["resultaat"]
@@ -76,20 +78,23 @@ def met_tweede_lid():
 
 def test_stack_gaat_met_haar_stack_id(central):
     met_tweede_lid()
+    nep_central.SWITCHES[2]["deviceFunction"] = "-"
     x = next(x for x in functie.toestellen()["items"] if x["stack"])
     assert x["stack_id"] == "STACK01" and sorted(x["leden"]) == ["SG00TEST03", "SG00TEST04"]
     p = functie.plan([{"serial": "SG00TEST04", "functie": "AGG_SWITCH"}])          # elk lid leidt naar de stack
     assert functie.uitvoeren(p["acties"])[0]["resultaat"] == "ok"
-    assert [b for _pad, b in posts(central)] == [{"device-function": "AGG_SWITCH", "device-id": ["STACK01"]}]
+    assert [b for _pad, b in posts(central)] == [{
+        "device-function": "AGG_SWITCH", "device-id-list-v2": [{"deployment-type": "DEPLOYMENT_TYPE_STACK", "device-id-v2": "STACK01"}]}]
 
 
-def test_stack_via_v2_als_central_device_id_weigert(central, monkeypatch):
-    acties = functie.plan([{"serial": "SG00TEST03", "functie": "AGG_SWITCH"}])["acties"]
-    echt = nep_central.api
-    monkeypatch.setattr(functie.cx, "api", lambda m, pad, p=None, b=None: nep_central.Antwoord(400, {"message": "nee"})
-                        if m == "POST" and "device-id" in b else echt(m, pad, p, b))
-    assert functie.uitvoeren(acties)[0]["resultaat"] == "ok"
-    assert posts(central)[-1][1]["device-id-list-v2"] == [{"deployment-type": "DEPLOYMENT_TYPE_STACK", "device-id-v2": "STACK01"}]
+def test_stack_met_een_functie_is_manueel(central):
+    p = functie.plan([{"serial": "SG00TEST03", "functie": "AGG_SWITCH"}])
+    assert p["acties"] == [] and [x["stack_id"] for x in p["manueel"]] == ["STACK01"]
+
+
+def test_gateway_met_een_functie_mag_geprobeerd_worden(central):
+    p = functie.plan([{"serial": "GW0TEST01", "functie": "BRANCH_GW"}])
+    assert p["manueel"] == [] and functie.uitvoeren(p["acties"])[0]["resultaat"] == "ok"
 
 
 def test_stack_zonder_stack_id_komt_niet_in_het_plan(central):
@@ -99,17 +104,17 @@ def test_stack_zonder_stack_id_komt_niet_in_het_plan(central):
 
 
 def test_fout_van_central_en_functie_die_niet_wijzigt(central, monkeypatch):
-    acties = functie.plan([{"serial": "SG00TEST01", "functie": "CORE_SWITCH"}])["acties"]
+    acties = functie.plan([{"serial": "SG00TEST02", "functie": "CORE_SWITCH"}])["acties"]
     echt = nep_central.api
     antw = {"r": nep_central.Antwoord(412, {"message": "Precondition failed"})}
     monkeypatch.setattr(functie.cx, "api", lambda m, *a, **k: antw["r"] if m == "POST" else echt(m, *a, **k))
     assert "412" in functie.uitvoeren(acties)[0]["resultaat"]
     antw["r"] = nep_central.Antwoord(200, {"message": "Success."})
-    assert "ACCESS_SWITCH" in functie.uitvoeren(acties)[0]["resultaat"]
+    assert "toont nog" in functie.uitvoeren(acties)[0]["resultaat"]
 
 
 def test_via_de_server_en_plan_maar_een_keer(server, central):  # noqa: F811
-    info = ophalen(server, "functieplan", {"items": [{"serial": "SG00TEST01", "functie": "CORE_SWITCH"}]})
+    info = ophalen(server, "functieplan", {"items": [{"serial": "SG00TEST02", "functie": "CORE_SWITCH"}]})
     assert info["status"] == "klaar", info
     pid = info["resultaat"]["id"]
     info = ophalen(server, "functieuitvoeren", {"plan": pid})

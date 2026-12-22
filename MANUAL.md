@@ -110,20 +110,26 @@ scope of the switch; that way nothing stays hidden.
 
 ### Device function
 
-Changes the device function of switches, gateways or access points that are already in new Central, e.g. from Access
-Switch to Core Switch. Central's UI disables that button after onboarding; according to HPE it can be done via the API.
+Gives switches, gateways or access points in new Central a device function, and shows what a change involves.
 
-1. Choose the type and tick the devices. A stack is one row: the toolkit sends its
-   stack ID, and the function applies to all members.
-2. Choose the new device function and click **Make a plan (changes nothing)**.
-3. Check what is only set for the old function: profiles assigned on the device, its device group, site, site collection
-   and Global, and local objects on the device. Prepare that for the new function first.
-4. Click **Run** and type CHANGE. The toolkit then reads back what Central shows, and you can make a plan to set the
-   previous functions back.
+**A switch or stack that already has a function cannot get another one.** Central refuses it, also via the API: *Device
+function cannot be changed for SWITCH.* The plan then shows what is only set for the old function and these steps,
+according to HPE's documentation:
 
-Note: the device may lose config that only exists for the old function, including VLANs and the management IP. HPE does
-not describe what happens to that config, and the toolkit has not been tested for this on a real Central. Start with a
-test device, in a maintenance window. Setting the previous function back does not guarantee that the config returns.
+1. Write down those settings with their values and prepare them for the new function. Plan a maintenance window and
+   console access.
+2. In GreenLake, remove the assignment to Central (for a stack: all members). Central then removes the device from its
+   site and device group.
+3. Assign it to Central again, with a subscription, and wait until it is in the inventory without a device function.
+4. In this tab click **Refresh**, choose the new function, make the plan and click **Run** (type CHANGE).
+5. Then assign the site and device group, and check that the config synchronizes.
+
+Devices without a function are assigned right away, and the toolkit then reads back what Central shows. A stack is one
+row and goes with its stack ID. For gateways and access points that already have a function the toolkit does try it:
+whether Central accepts that has not been confirmed.
+
+Note: HPE does not describe what happens to the config on the device and the local overrides in Central. A device may
+lose VLANs or its management IP. Start with a test device.
 
 ### GreenLake Onboarding
 

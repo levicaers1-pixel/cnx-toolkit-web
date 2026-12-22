@@ -193,10 +193,16 @@ def api(method, pad, params=None, body=None):
         b = body or {}
         serials = b.get("devices") or b.get("device-id") or [x["device-id-v2"] for x in b.get("device-id-list-v2") or []]
         if "/persona-assignment/" in pad:                 # een stack enkel met haar stack-ID, zoals de echte Central
-            kent = {s.get("stackId") or s["serialNumber"]: s["serialNumber"] for s in SWITCHES + GATEWAYS + APS}
+            v2 = "device-id-list-v2" in b
+            kent = {(s.get("stackId") if v2 else None) or s["serialNumber"]: s["serialNumber"] for s in SWITCHES + GATEWAYS + APS
+                    if bool(s.get("stackId")) == v2}
             for s in serials:
                 if s not in kent:
                     return Antwoord(400, {"message": f"Device info not found for serial/stack ID: {s}"})
+            vast = {s: "Device function cannot be changed for SWITCH." for s in serials
+                    if any(x["serialNumber"] == kent[s] and x.get("deviceFunction") not in (None, "", "-") for x in SWITCHES)}
+            if vast:
+                return Antwoord(400, {"message": f"Device function assignment failed for {vast}"})
             serials = [kent[s] for s in serials]
         for sw in SWITCHES + GATEWAYS + APS:
             if sw["serialNumber"] in serials:

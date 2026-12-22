@@ -5,10 +5,12 @@
   POST /network-config/v1alpha1/persona-assignment/{device-function} {"device-function", "device-id": [serial of stack-ID]}, 50 per keer
   GET  /network-monitoring/v1/switches                               de stack-ID van een stack
 
-Volgens developer.arubanetworks.com/new-central-config (december 2026). In de UI van Central is de knop na het
-onboarden uitgeschakeld; volgens HPE kan het daarna via deze API. De referentie zegt niet wat er met de bestaande
-config gebeurt. Profielen en lokale overrides horen in Central bij een device function: het plan toont daarom wat enkel
-voor de oude functie is ingesteld. Te bevestigen in een lab.
+Een stack gaat als "device-id-list-v2": [{"deployment-type": "DEPLOYMENT_TYPE_STACK", "device-id-v2": stack-ID}].
+
+Een switch die al een device function heeft, kan geen andere krijgen: Central antwoordt "Device function cannot be
+changed for SWITCH." (bevestigd, december 2026) en HPE schrijft hetzelfde. Eerst moet de switch in GreenLake los van
+Central en opnieuw toegewezen worden; dan heeft ze geen functie meer. Het plan zet zulke switches apart (manueel), met
+wat enkel voor de oude functie is ingesteld. Voor gateways en APs die al een functie hebben, is het niet bevestigd.
 """
 import time
 
@@ -130,7 +132,7 @@ def plan(items, voortgang=lambda *a: None):
     per_type = {}
     for s in configapi.scopes():
         per_type.setdefault(s["type"], {})[s["naam"]] = s
-    acties, geweigerd, gelijk, toe_cache, obj_cache = [], [], 0, {}, {}
+    acties, manueel, geweigerd, gelijk, toe_cache, obj_cache = [], [], [], 0, {}, {}
     for i, (serial, nieuw) in enumerate(gevraagd.items(), 1):
         d = inv.get(serial)
         if d is None:
@@ -147,9 +149,10 @@ def plan(items, voortgang=lambda *a: None):
             geweigerd.append(_("{naam}: dit is een stack, maar Central geeft geen stack-ID", naam=d["naam"]))
         else:
             weg, lokaal, fouten = _gevolgen(d, nieuw, per_type, toe_cache, obj_cache) if d["functie"] else ([], [], [])
-            acties.append(dict(d, nieuw=nieuw, weg=weg, lokaal=lokaal, fouten=fouten))
+            vast = d["soort"] == "SWITCH" and d["functie_ruw"]        # Central weigert dit altijd
+            (manueel if vast else acties).append(dict(d, nieuw=nieuw, weg=weg, lokaal=lokaal, fouten=fouten))
     voortgang(1, 1, _("klaar"))
-    return {"acties": acties, "geweigerd": geweigerd, "gelijk": gelijk}
+    return {"acties": acties, "manueel": manueel, "geweigerd": geweigerd, "gelijk": gelijk}
 
 
 def _post(f, body):
@@ -164,18 +167,8 @@ def _post(f, body):
 
 
 def _stack_toewijzen(f, stack_id):
-    """Een stack gaat met haar stack-ID: eerst in device-id, en als Central dat weigert in device-id-list-v2."""
-    fouten = []
-    for body in ({"device-id": [stack_id]},
-                 {"device-id-list-v2": [{"deployment-type": "DEPLOYMENT_TYPE_STACK", "device-id-v2": stack_id}]}):
-        gelukt, geweigerd, t = _post(f, body)
-        if gelukt:
-            return t
-        if t not in fouten:
-            fouten.append(t)
-        if not geweigerd:
-            break
-    return "; ".join(fouten)
+    """Een stack gaat met haar stack-ID in device-id-list-v2: in device-id kent Central ze niet (bevestigd)."""
+    return _post(f, {"device-id-list-v2": [{"deployment-type": "DEPLOYMENT_TYPE_STACK", "device-id-v2": stack_id}]})[2]
 
 
 def uitvoeren(acties, voortgang=lambda *a: None):

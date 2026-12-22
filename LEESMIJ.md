@@ -109,20 +109,26 @@ na in Central op de scope van de switch; zo blijft niets onzichtbaar.
 
 ### Device function
 
-Wijzigt de device function van switches, gateways of access points die al in new Central staan, bv. van Access Switch
-naar Core Switch. In de UI van Central is die knop na het onboarden uitgeschakeld; via de API kan het volgens HPE wel.
+Geeft switches, gateways of access points in new Central een device function, en toont wat er bij een wijziging speelt.
 
-1. Kies de soort en vink de toestellen aan. Een stack staat als een rij: de toolkit stuurt
-   haar stack-ID, en de functie geldt voor alle leden.
-2. Kies de nieuwe device function en klik op **Plan maken (wijzigt niets)**.
-3. Kijk na wat enkel voor de oude functie is ingesteld: profielen toegewezen op het toestel, zijn device group, site,
-   site collection en Global, en lokale objecten op het toestel. Zet dat eerst klaar voor de nieuwe functie.
-4. Klik op **Uitvoeren** en typ WIJZIGEN. De toolkit leest daarna terug wat Central toont, en je kan een plan maken om
-   de vorige functies terug te zetten.
+**Een switch of stack die al een functie heeft, kan geen andere krijgen.** Central weigert dat, ook via de API: *Device
+function cannot be changed for SWITCH.* Het plan toont dan wat enkel voor de oude functie is ingesteld en deze stappen,
+volgens de documentatie van HPE:
 
-Let op: het toestel kan config verliezen die enkel voor de oude functie bestaat, ook VLAN's en het beheer-IP. HPE
-beschrijft niet wat er met die config gebeurt en de toolkit is hiervoor nog niet getest op een echte Central. Begin met
-een testtoestel, in een onderhoudsvenster. De vorige functie terugzetten garandeert niet dat de config terugkomt.
+1. Noteer die instellingen met hun waarden en zet ze klaar voor de nieuwe functie. Voorzie een onderhoudsvenster en
+   consoletoegang.
+2. Haal in GreenLake de toewijzing aan Central weg (bij een stack: alle leden). Central haalt het toestel dan uit zijn
+   site en device group.
+3. Wijs het opnieuw toe aan Central, met een subscription, en wacht tot het zonder device function in de inventaris staat.
+4. Klik in dit tabblad op **Vernieuwen**, kies de nieuwe functie, maak het plan en klik op **Uitvoeren** (typ WIJZIGEN).
+5. Wijs daarna de site en device group toe, en kijk na of de config synchroniseert.
+
+Toestellen zonder functie wijst de toolkit meteen toe en leest daarna terug wat Central toont. Een stack staat als een
+rij en gaat met haar stack-ID. Voor gateways en access points die al een functie hebben, probeert de toolkit het wel: of
+Central dat aanvaardt, is nog niet bevestigd.
+
+Let op: HPE beschrijft niet wat er met de config op het toestel en de lokale overrides in Central gebeurt. Een toestel
+kan VLAN's of zijn beheer-IP verliezen. Begin met een testtoestel.
 
 ### GreenLake Onboarding
 

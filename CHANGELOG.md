@@ -2,6 +2,13 @@
 
 Versienummers volgen MAJOR.MINOR.PATCH.
 
+## 0.5.8 (2026-12-22)
+
+- **Device function**: een switch of stack die al een functie heeft, kan geen andere krijgen. Central weigert dat (*Device
+  function cannot be changed for SWITCH*). Het plan stuurt zulke switches niet meer op, maar toont de stappen via
+  GreenLake en wat enkel voor de oude functie is ingesteld.
+- Een stack zonder functie krijgt er een met haar stack-ID, in de vorm die Central herkent (`device-id-list-v2`).
+
 ## 0.5.7 (2026-12-22)
 
 - **Device function** werkt nu ook voor een VSF-stack. De toolkit stuurt de stack-ID in plaats van de serienummers van

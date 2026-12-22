@@ -1215,7 +1215,8 @@ function renderFn() {
   vul();
   const gekozen = alle.filter(x => FN.sel.has(x.serial)), p = FN.plan;
   const kaart = el("div", { class: "card" }, el("h2", {}, "Device function wijzigen"),
-    el("p", { class: "lead" }, "Geef switches, gateways of access points die al in new Central staan een andere device function. Eerst zie je een plan; er verandert pas iets als je op Uitvoeren klikt."),
+    el("p", { class: "lead" }, "Geef switches, gateways of access points in new Central een device function. Eerst zie je een plan; er verandert pas iets als je op Uitvoeren klikt."),
+    el("div", { class: "banner info" }, "Een switch of stack die al een device function heeft, kan in Central geen andere krijgen: Central weigert dat, ook via de API. Het plan toont dan de stappen die wel werken volgens HPE. Zonder functie kan je ze hier meteen toewijzen."),
     el("div", { class: "banner warn" }, "Profielen en lokale overrides horen in Central bij een device function. Na de wijziging kan het toestel config verliezen die enkel voor de oude functie is ingesteld, ook VLAN's en het beheer-IP. Probeer het eerst op een testtoestel en doe het in een onderhoudsvenster."),
     el("div", { class: "row", style: "margin:12px 0 8px;flex-wrap:wrap" },
       el("div", { class: "chips" }, Object.entries(FN_SOORT).map(([k, [label]]) => el("button", { class: "chip", "aria-pressed": String(FN.soort === k), disabled: vast || null,
@@ -1235,7 +1236,7 @@ function renderFn() {
     FN.fout ? el("div", { class: "banner bad" }, FN.fout) : "");
   const delen = [kaart];
   if (p) {
-    const k = el("div", { class: "card" }, el("h2", {}, "Plan"), tegels([["Te wijzigen", p.acties.length, p.acties.length ? "warn" : ""], ["Al in orde", p.gelijk, "ok"], ["Niet in het plan", p.geweigerd.length, p.geweigerd.length ? "bad" : ""]]),
+    const k = el("div", { class: "card" }, el("h2", {}, "Plan"), tegels([["Te wijzigen", p.acties.length, p.acties.length ? "warn" : ""], ["Los te maken", p.manueel.length, p.manueel.length ? "bad" : ""], ["Al in orde", p.gelijk, "ok"], ["Niet in het plan", p.geweigerd.length, p.geweigerd.length ? "bad" : ""]]),
       p.geweigerd.length ? el("div", { class: "banner warn", style: "display:block" }, el("ul", { style: "margin:0;padding-left:20px" }, p.geweigerd.slice(0, 30).map(x => el("li", {}, x)))) : "");
     if (p.acties.length) k.append(
       el("p", { class: "hint" }, "De rechterkolom toont wat in Central enkel voor de oude functie is ingesteld: op het toestel, zijn device group, site, site collection en Global. Zet dat eerst ook klaar voor de nieuwe functie. De toolkit leest niet elk soort lokaal profiel; interfaces per poort bijvoorbeeld niet."),
@@ -1243,6 +1244,15 @@ function renderFn() {
       p.acties.some(a => a.stack) ? el("div", { class: "banner warn", style: "margin-top:12px" }, "Er zit een stack in het plan: ze gaat met haar stack-ID, en de nieuwe functie geldt voor alle leden samen.") : "",
       el("div", { class: "banner bad", style: "margin-top:12px" }, el("span", {}, t("{0} toestellen klaar om te wijzigen.", p.acties.length)),
         el("button", { class: "btn danger", disabled: vast || null, onclick: fnUitvoeren }, t("Uitvoeren ({0})", p.acties.length))));
+    if (p.manueel.length) k.append(el("h3", { style: "margin-top:18px" }, "Eerst los te maken in GreenLake"),
+      el("p", {}, "Deze switches hebben al een device function. Central weigert die te wijzigen, dus de toolkit stuurt niets. Volgens HPE gaat het zo:"),
+      el("ol", { style: "padding-left:20px;line-height:1.5" }, ["Noteer wat hieronder enkel voor de oude functie is ingesteld, met de waarden, en zet het in Central klaar voor de nieuwe functie. Voorzie een onderhoudsvenster en consoletoegang.",
+        "Haal in GreenLake de toewijzing van het toestel aan Central weg (bij een stack: alle leden). Central haalt het dan uit zijn site en device group.",
+        "Wijs het toestel in GreenLake opnieuw toe aan Central, met een subscription, en wacht tot het in de inventaris staat zonder device function.",
+        "Klik hier op Vernieuwen en wijs de nieuwe device function toe. Doe dit voor de device group: daarna ligt de functie weer vast.",
+        "Wijs daarna in Central de site en device group toe, en kijk na of de config synchroniseert."].map(x => el("li", { style: "margin-bottom:6px" }, x))),
+      el("div", { class: "banner warn" }, "HPE beschrijft niet wat er intussen met de config op de switch en de lokale overrides in Central gebeurt. Probeer het eerst op een testtoestel."),
+      fnTabelPlan({ acties: p.manueel }));
     delen.push(k);
   }
   if (FN.werk) delen.push(fnResultaat());

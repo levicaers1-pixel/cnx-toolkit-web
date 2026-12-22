@@ -657,7 +657,6 @@
   "Kijk in Central na of de config van het toestel weer gesynchroniseerd is, en maak wat voor de oude functie was ingesteld opnieuw aan voor de nieuwe.": "Check in Central that the device's config is synchronized again, and recreate for the new function what was set for the old one.",
   "Kiezen: {0}": "Select: {0}",
   "Device function wijzigen": "Change device function",
-  "Geef switches, gateways of access points die al in new Central staan een andere device function. Eerst zie je een plan; er verandert pas iets als je op Uitvoeren klikt.": "Give switches, gateways or access points that are already in new Central another device function. You see a plan first; nothing changes until you click Run.",
   "Profielen en lokale overrides horen in Central bij een device function. Na de wijziging kan het toestel config verliezen die enkel voor de oude functie is ingesteld, ook VLAN's en het beheer-IP. Probeer het eerst op een testtoestel en doe het in een onderhoudsvenster.": "In Central, profiles and local overrides belong to a device function. After the change the device may lose config that is only set for the old function, including VLANs and the management IP. Try it on a test device first and do it in a maintenance window.",
   "Zoeken in toestellen": "Search devices",
   "Toestellen lezen uit Central...": "Reading devices from Central...",
@@ -668,5 +667,16 @@
   "{0} toestellen klaar om te wijzigen.": "{0} devices ready to change.",
   "De rechterkolom toont wat in Central enkel voor de oude functie is ingesteld: op het toestel, zijn device group, site, site collection en Global. Zet dat eerst ook klaar voor de nieuwe functie. De toolkit leest niet elk soort lokaal profiel; interfaces per poort bijvoorbeeld niet.": "The right column shows what is only set for the old function in Central: on the device, its device group, site, site collection and Global. Prepare that for the new function first. The toolkit does not read every kind of local profile; per-port interfaces for example are not read.",
   "Er zit een stack in het plan: ze gaat met haar stack-ID, en de nieuwe functie geldt voor alle leden samen.": "The plan contains a stack: it goes with its stack ID, and the new function applies to all members together.",
-  "Stack-ID: ": "Stack ID: "
+  "Stack-ID: ": "Stack ID: ",
+  "Geef switches, gateways of access points in new Central een device function. Eerst zie je een plan; er verandert pas iets als je op Uitvoeren klikt.": "Give switches, gateways or access points in new Central a device function. You see a plan first; nothing changes until you click Run.",
+  "Een switch of stack die al een device function heeft, kan in Central geen andere krijgen: Central weigert dat, ook via de API. Het plan toont dan de stappen die wel werken volgens HPE. Zonder functie kan je ze hier meteen toewijzen.": "A switch or stack that already has a device function cannot get another one in Central: Central refuses it, also via the API. The plan then shows the steps that do work according to HPE. Without a function you can assign it here right away.",
+  "Eerst los te maken in GreenLake": "To be released in GreenLake first",
+  "Los te maken": "To be released",
+  "Deze switches hebben al een device function. Central weigert die te wijzigen, dus de toolkit stuurt niets. Volgens HPE gaat het zo:": "These switches already have a device function. Central refuses to change it, so the toolkit sends nothing. According to HPE it works like this:",
+  "Noteer wat hieronder enkel voor de oude functie is ingesteld, met de waarden, en zet het in Central klaar voor de nieuwe functie. Voorzie een onderhoudsvenster en consoletoegang.": "Write down what is only set for the old function below, with the values, and prepare it in Central for the new function. Plan a maintenance window and console access.",
+  "Haal in GreenLake de toewijzing van het toestel aan Central weg (bij een stack: alle leden). Central haalt het dan uit zijn site en device group.": "In GreenLake, remove the device's assignment to Central (for a stack: all members). Central then removes it from its site and device group.",
+  "Wijs het toestel in GreenLake opnieuw toe aan Central, met een subscription, en wacht tot het in de inventaris staat zonder device function.": "Assign the device to Central again in GreenLake, with a subscription, and wait until it is in the inventory without a device function.",
+  "Klik hier op Vernieuwen en wijs de nieuwe device function toe. Doe dit voor de device group: daarna ligt de functie weer vast.": "Click Refresh here and assign the new device function. Do this before the device group: after that the function is fixed again.",
+  "Wijs daarna in Central de site en device group toe, en kijk na of de config synchroniseert.": "Then assign the site and device group in Central, and check that the config synchronizes.",
+  "HPE beschrijft niet wat er intussen met de config op de switch en de lokale overrides in Central gebeurt. Probeer het eerst op een testtoestel.": "HPE does not describe what happens to the config on the switch and the local overrides in Central meanwhile. Try it on a test device first."
 }
