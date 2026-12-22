@@ -26,6 +26,7 @@ from . import configapi
 from . import monitor
 from . import snapshot
 from . import apafwerking
+from . import functie
 from . import glponboard
 from . import iapconfig
 
@@ -233,6 +234,7 @@ class Sessie:
         self.ophalingen = {}
         self.wisplannen = {}
         self.applannen = {}
+        self.functieplannen = {}
         self.glp = cx.Verbinding(glponboard.GLP)   # aparte aanmelding bij GreenLake
         self.glpplannen = {}
         self.laatst = time.time()
@@ -243,6 +245,7 @@ class Sessie:
         self.ophalingen.clear()
         self.wisplannen.clear()
         self.applannen.clear()
+        self.functieplannen.clear()
         self.glp.wis()
         self.glpplannen.clear()
 
@@ -669,7 +672,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(self._status())
         if not u.path.startswith("/api/web/"):
             return self._json({"fout": _("onbekend")}, 404)
-        if u.path.startswith(("/api/web/sw/", "/api/web/ov/")):
+        if u.path.startswith(("/api/web/sw/", "/api/web/ov/", "/api/web/functie/")):
             arg = lambda k, d="": q.get(k, [d])[0]  # noqa: E731
             if u.path == "/api/web/sw/overrides-lijst":
                 return self._monitor(configapi.override_switches)
@@ -677,6 +680,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._monitor(lambda: configapi.afwijkingen(arg("serial"), arg("functie", "ACCESS_SWITCH")))
             if u.path == "/api/web/ov/groepswitches":
                 return self._monitor(lambda: configapi.toestellen_uit_groep(arg("groep"), arg("prefix", "24"), arg("vlan", "")))
+            if u.path == "/api/web/functie/toestellen":
+                return self._monitor(functie.toestellen)
             if u.path == "/api/web/ov/keuzes":
                 return self._monitor(configapi.keuzes)
             if u.path == "/api/web/ov/ophaling":
@@ -917,6 +922,24 @@ def start_ophaling(sessie, soort, opties):
         def doe(v):
             res = apafwerking.uitvoeren(acties, v)
             pad = logboek("ap-afwerking-log", res)
+            return {"resultaten": res, "logboek": os.path.relpath(pad, WERKMAP).replace(os.sep, "/") if pad else None,
+                    "versie": __version__}
+    elif soort == "functieplan":
+        def doe(v):
+            plan = functie.plan(opties.get("items"), v)
+            pid = f"fn-{datetime.datetime.now():%Y%m%d%H%M%S}-{secrets.token_hex(4)}"
+            sessie.functieplannen.clear()         # een plan tegelijk per sessie
+            if plan["acties"]:
+                sessie.functieplannen[pid] = plan["acties"]
+            return dict(plan, id=pid)
+    elif soort == "functieuitvoeren":
+        acties = sessie.functieplannen.pop(str(opties.get("plan") or ""), None)
+        if acties is None:
+            raise monitor.Invoer(_("Dit plan is verlopen of al uitgevoerd. Maak een nieuw plan."))
+
+        def doe(v):
+            res = functie.uitvoeren(acties, v)
+            pad = logboek("device-function-log", res)
             return {"resultaten": res, "logboek": os.path.relpath(pad, WERKMAP).replace(os.sep, "/") if pad else None,
                     "versie": __version__}
     elif soort == "glpplan":

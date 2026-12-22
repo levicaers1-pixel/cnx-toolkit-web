@@ -266,6 +266,7 @@ function lezen(k) { try { return localStorage.getItem("cnx-web-" + k); } catch (
 const TABS = [
   { id: "onboard", label: "Onboarden", eigen: true },
   { id: "overrides", label: "Overrides controleren", eigen: true, aside: true },
+  { id: "functie", label: "Device function", eigen: true },
   { id: "glp", label: "GreenLake Onboarding", eigen: true },
   { id: "snap", label: "Voor/na-controle", eigen: true },
   { id: "aos8", label: "AP-migratie", eigen: true },
@@ -298,6 +299,7 @@ function openTab(id) {
   if (t.id === "snap") renderSnap();
   if (t.id === "glp") renderGlp();
   if (t.id === "iap") renderIap();
+  if (t.id === "functie") renderFn();
   opslaan("tab", t.id);
   history.replaceState(null, "", "#" + t.id);
 }
@@ -334,12 +336,14 @@ $("d-secret").addEventListener("keydown", e => { if (e.key === "Enter") $("d-ok"
 
 // ---------------------------------------------------------------- weergave
 function renderAlles() {
+  fnLeeg();                       // andere aanmelding: geen toestellen van de vorige tonen
   for (const t of TABS) if ($("pane-" + t.id).classList.contains("open")) {
     if (t.id === "onboard") { if (STATUS.aangemeld && ONB.keuzes && ONB.keuzes.fout) ONB.keuzes = undefined; renderOnb(); }
     if (t.id === "overrides") renderOvr();
     if (t.id === "snap") { if (STATUS.aangemeld && SNAP.keuzes && !(SNAP.keuzes.sites || []).length) SNAP.keuzes = undefined; renderSnap(); }
     if (t.id === "aos8") { if (AOS8.afw) AOS8.afw.keuzes = undefined; renderAos8(); }
     if (t.id === "glp") renderGlp();
+    if (t.id === "functie") renderFn();
   }
 }
 // ---------------------------------------------------------------- klantconfig (Instellingen)
@@ -1120,6 +1124,129 @@ function wisPaneel(ctx) {
           el("td", {}, el("span", { class: "pill " + (r.resultaat === "gewist" || r.resultaat === "bestond niet meer" ? "ok" : "bad") }, r.resultaat))))))));
   }
   return blok;
+}
+
+// ---------------------------------------------------------------- tabblad Device function: de functie van bestaande toestellen wijzigen
+const FN = {};
+function fnLeeg() { Object.assign(FN, { items: null, laden: false, fout: null, soort: "SWITCH", zoek: "", sel: new Set(), nieuw: "", plan: null, werk: null, bezig: "", vg: null }); }
+fnLeeg();
+const FN_LABEL = { ACCESS_SWITCH: "Access Switch", AGG_SWITCH: "Aggregation Switch", CORE_SWITCH: "Core Switch", MOBILITY_GW: "Mobility Gateway",
+  BRANCH_GW: "Branch Gateway", CAMPUS_AP: "Campus Access Point", MICROBRANCH_AP: "Microbranch Access Point" };
+const FN_SOORT = { SWITCH: ["Switches", ["ACCESS_SWITCH", "AGG_SWITCH", "CORE_SWITCH"]], GATEWAY: ["Gateways", ["MOBILITY_GW", "BRANCH_GW"]],
+  AP: ["Access points", ["CAMPUS_AP", "MICROBRANCH_AP"]] };
+const fnNaam = x => FN_LABEL[x] || x || "-";
+async function fnLaad() {
+  const items = FN.items;
+  FN.laden = true; FN.fout = null; renderFn();
+  const r = await cget("/api/web/functie/toestellen");
+  FN.laden = false;
+  if (r.fout) { FN.fout = r.fout; FN.items = items || []; } else FN.items = r.items || [];
+  renderFn();
+}
+async function fnTaak(soort, opties, tekst) {
+  FN.fout = null; FN.bezig = tekst; FN.vg = null; renderFn();
+  let r;
+  try { r = await ophaalEnWacht(soort, opties, i => { FN.vg = i; renderFn(); }); } catch (e) { r = { fout: "Geen antwoord van cnx: " + e }; }
+  FN.bezig = ""; FN.vg = null;
+  if (r.fout) FN.fout = r.fout;
+  return r.resultaat;
+}
+async function fnPlan(items) {
+  FN.plan = null;
+  FN.plan = (await fnTaak("functieplan", { items }, "Plan maken...")) || null;
+  renderFn();
+}
+async function fnUitvoeren() {
+  const p = FN.plan;
+  const w = prompt(t("Dit wijzigt de device function van {0} toestellen in new Central. Profielen en overrides van de oude functie gelden daarna mogelijk niet meer.\n\nTyp WIJZIGEN om door te gaan.", p.acties.length));
+  if ((w || "").trim().toUpperCase() !== vt("WIJZIGEN")) return;
+  const r = await fnTaak("functieuitvoeren", { plan: p.id }, "Wijzigen in Central...");
+  FN.plan = null;
+  if (r) { FN.werk = r; FN.sel.clear(); }
+  if (r) await fnLaad(); else renderFn();
+}
+function fnTabelPlan(p) {
+  const lijst = (titel, regels) => regels.length ? el("details", {}, el("summary", {}, titel), el("ul", { class: "mono", style: "margin:4px 0;padding-left:18px" }, regels.map(x => el("li", {}, x)))) : "";
+  return el("div", { class: "tabelbox", style: "max-height:420px;margin-top:12px" }, el("table", {},
+    el("thead", {}, el("tr", {}, ["Toestel", "Device function", "Enkel ingesteld voor de oude functie"].map(x => el("th", {}, x)))),
+    el("tbody", {}, p.acties.map(a => el("tr", {},
+      el("td", {}, el("div", {}, a.naam), el("div", { class: "hint mono" }, a.leden.join(", ")), a.leden.length > 1 ? el("span", { class: "pill warn" }, "stack") : ""),
+      el("td", {}, el("span", { class: "muted" }, fnNaam(a.functie || a.functie_ruw)), " → ", el("strong", {}, fnNaam(a.nieuw))),
+      el("td", { style: "white-space:normal" },
+        lijst(t("{0} profielen toegewezen", a.weg.length), a.weg.map(x => x.type + " " + x.instantie + " (" + vt(x.scope) + ")")),
+        lijst(t("{0} lokale objecten op het toestel", a.lokaal.length), a.lokaal.map(x => vt(x.profiel) + ": " + x.object)),
+        lijst(t("{0} delen niet gelezen", a.fouten.length), a.fouten),
+        !a.weg.length && !a.lokaal.length && !a.fouten.length ? el("span", { class: "muted" }, "niets gevonden") : ""))))));
+}
+function fnResultaat() {
+  const res = FN.werk.resultaten, goed = res.filter(x => x.resultaat === "ok").length, tijd = lokaleTijd();
+  const terug = res.filter(x => x.functie && x.nu && x.nu !== x.functie);
+  return el("div", { class: "card" }, el("h2", {}, "Resultaat"),
+    el("div", { class: "banner " + (goed === res.length ? "ok" : "warn") }, t("{0} van {1} toestellen hebben de nieuwe device function.", goed, res.length) + " " +
+      (FN.werk.logboek ? t("Het logboek staat in cnx-web/{0}.", FN.werk.logboek) : vt("Download het logboek: de server bewaart het niet.")), " ",
+      el("button", { class: "btn small", onclick: () => bewaarBestand("device-function-log-" + tijd.replace(/[-:]/g, "").replace("T", "-") + ".json",
+        JSON.stringify(res.map(x => Object.assign({ versie: FN.werk.versie, tijd }, x)), null, 2), "application/json", false) }, "Logboek downloaden"), " ",
+      terug.length ? el("button", { class: "btn small", disabled: !!FN.bezig || null, onclick: () => fnPlan(terug.map(x => ({ serial: x.serial, functie: x.functie }))) }, "Plan om terug te zetten") : "", " ",
+      el("button", { class: "btn small", onclick: () => { FN.werk = null; renderFn(); } }, "Sluiten")),
+    el("div", { class: "tabelbox" }, el("table", {}, el("thead", {}, el("tr", {}, ["Toestel", "Was", "Gevraagd", "Nu in Central", "Melding"].map(x => el("th", {}, x)))),
+      el("tbody", {}, res.map(x => el("tr", {}, el("td", {}, x.naam), el("td", {}, fnNaam(x.functie || x.functie_ruw)), el("td", {}, fnNaam(x.nieuw)), el("td", {}, fnNaam(x.nu)),
+        el("td", { style: "white-space:normal" }, el("span", { class: "pill " + (x.resultaat === "ok" ? "ok" : "bad") }, x.resultaat))))))),
+    el("p", { class: "hint" }, "Kijk in Central na of de config van het toestel weer gesynchroniseerd is, en maak wat voor de oude functie was ingesteld opnieuw aan voor de nieuwe."));
+}
+function renderFn() {
+  const werk = $("werk-functie");
+  if (!werk) return;
+  if (!STATUS.aangemeld) { nietAangemeld(werk); return; }
+  if (FN.items === null && !FN.laden) { fnLaad(); return; }
+  const alle = (FN.items || []).filter(x => x.soort === FN.soort), functies = FN_SOORT[FN.soort][1];
+  const zicht = () => { const z = FN.zoek.toLowerCase(); return alle.filter(x => !z || [x.naam, x.leden.join(" "), x.model, x.site, x.groep, fnNaam(x.functie || x.functie_ruw)].join(" ").toLowerCase().includes(z)); };
+  const vast = !!FN.bezig || FN.laden;
+  const zet = (rs, aan) => { rs.forEach(x => aan ? FN.sel.add(x.serial) : FN.sel.delete(x.serial)); FN.plan = null; renderFn(); };
+  const alles = el("input", { type: "checkbox", "aria-label": "Alles zichtbaar kiezen", disabled: vast || null, onchange: e => zet(zicht(), e.target.checked) });
+  const tbody = el("tbody");
+  const vul = () => {
+    const z = zicht();
+    alles.checked = z.length > 0 && z.every(x => FN.sel.has(x.serial));
+    tbody.replaceChildren(...z.map(x => el("tr", {},
+      el("td", {}, el("input", { type: "checkbox", checked: FN.sel.has(x.serial), disabled: vast || null, "aria-label": t("Kiezen: {0}", x.naam), onchange: e => zet([x], e.target.checked) })),
+      el("td", {}, x.naam, x.leden.length > 1 ? " " : "", x.leden.length > 1 ? el("span", { class: "pill neu" }, "stack") : ""), el("td", { class: "mono" }, x.serial), el("td", {}, x.model),
+      el("td", {}, x.site || "-"), el("td", {}, x.groep || "-"), el("td", {}, fnNaam(x.functie || x.functie_ruw)))));
+  };
+  vul();
+  const gekozen = alle.filter(x => FN.sel.has(x.serial)), p = FN.plan;
+  const kaart = el("div", { class: "card" }, el("h2", {}, "Device function wijzigen"),
+    el("p", { class: "lead" }, "Geef switches, gateways of access points die al in new Central staan een andere device function. Eerst zie je een plan; er verandert pas iets als je op Uitvoeren klikt."),
+    el("div", { class: "banner warn" }, "Profielen en lokale overrides horen in Central bij een device function. Na de wijziging kan het toestel config verliezen die enkel voor de oude functie is ingesteld, ook VLAN's en het beheer-IP. Probeer het eerst op een testtoestel en doe het in een onderhoudsvenster."),
+    el("div", { class: "row", style: "margin:12px 0 8px;flex-wrap:wrap" },
+      el("div", { class: "chips" }, Object.entries(FN_SOORT).map(([k, [label]]) => el("button", { class: "chip", "aria-pressed": String(FN.soort === k), disabled: vast || null,
+        onclick: () => { FN.soort = k; FN.sel.clear(); FN.nieuw = ""; FN.plan = null; renderFn(); } }, vt(label) + " (" + (FN.items || []).filter(x => x.soort === k).length + ")"))),
+      el("input", { type: "search", placeholder: "Zoeken...", "aria-label": "Zoeken in toestellen", value: FN.zoek, oninput: e => { FN.zoek = e.target.value; vul(); } }),
+      el("span", { class: "sp" }), el("button", { class: "btn small", disabled: vast || null, onclick: () => { FN.plan = null; fnLaad(); } }, "Vernieuwen")),
+    FN.laden ? el("div", { class: "banner info" }, "Toestellen lezen uit Central...") : "",
+    alle.length ? el("div", { class: "tabelbox", style: "max-height:420px" }, el("table", {},
+      el("thead", {}, el("tr", {}, el("th", { style: "width:32px" }, alles), ["Naam", "Serienummer", "Model", "Site", "Device group", "Device function"].map(x => el("th", {}, x)))), tbody)) :
+      FN.laden || FN.fout ? "" : el("div", { class: "banner info" }, "Geen toestellen van deze soort gevonden."),
+    el("div", { class: "row", style: "margin-top:12px;flex-wrap:wrap" }, el("label", { for: "fn-nieuw" }, "Nieuwe device function"),
+      el("select", { id: "fn-nieuw", disabled: vast || null, onchange: e => { FN.nieuw = e.target.value; FN.plan = null; renderFn(); } }, el("option", { value: "" }, "Kies..."),
+        functies.map(f => el("option", { value: f, selected: FN.nieuw === f }, fnNaam(f)))),
+      el("button", { class: "btn primary", disabled: vast || !gekozen.length || !FN.nieuw || null, onclick: () => fnPlan(gekozen.map(x => ({ serial: x.serial, functie: FN.nieuw }))) }, "Plan maken (wijzigt niets)"),
+      el("span", { class: "hint" }, t("{0} gekozen", gekozen.length))),
+    FN.bezig ? el("div", { class: "banner info" }, el("span", {}, vt(FN.bezig) + (FN.vg && FN.vg.stap ? " " + FN.vg.stap : "")), FN.vg && FN.vg.totaal ? el("progress", { max: FN.vg.totaal, value: FN.vg.gedaan, style: "flex:1;min-width:120px" }) : null) : "",
+    FN.fout ? el("div", { class: "banner bad" }, FN.fout) : "");
+  const delen = [kaart];
+  if (p) {
+    const k = el("div", { class: "card" }, el("h2", {}, "Plan"), tegels([["Te wijzigen", p.acties.length, p.acties.length ? "warn" : ""], ["Al in orde", p.gelijk, "ok"], ["Niet in het plan", p.geweigerd.length, p.geweigerd.length ? "bad" : ""]]),
+      p.geweigerd.length ? el("div", { class: "banner warn", style: "display:block" }, el("ul", { style: "margin:0;padding-left:20px" }, p.geweigerd.slice(0, 30).map(x => el("li", {}, x)))) : "");
+    if (p.acties.length) k.append(
+      el("p", { class: "hint" }, "De rechterkolom toont wat in Central enkel voor de oude functie is ingesteld: op het toestel, zijn device group, site, site collection en Global. Zet dat eerst ook klaar voor de nieuwe functie. De toolkit leest niet elk soort lokaal profiel; interfaces per poort bijvoorbeeld niet."),
+      fnTabelPlan(p),
+      p.acties.some(a => a.leden.length > 1) ? el("div", { class: "banner warn", style: "margin-top:12px" }, "Er zit een stack in het plan: alle leden gaan samen in een aanvraag. Dat is nog niet bevestigd op een echte Central.") : "",
+      el("div", { class: "banner bad", style: "margin-top:12px" }, el("span", {}, t("{0} toestellen klaar om te wijzigen.", p.acties.length)),
+        el("button", { class: "btn danger", disabled: vast || null, onclick: fnUitvoeren }, t("Uitvoeren ({0})", p.acties.length))));
+    delen.push(k);
+  }
+  if (FN.werk) delen.push(fnResultaat());
+  hertekenen(werk, "functie-" + FN.soort, ...delen);
 }
 
 // ---------------------------------------------------------------- tabblad GreenLake Onboarding

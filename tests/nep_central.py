@@ -188,11 +188,11 @@ def api(method, pad, params=None, body=None):
             if ap["scopeId"] == p["scope-id"]:
                 ap["deviceName"] = HOSTNAMES[p["scope-id"]]
         return Antwoord(200, {"message": "Success."})
-    if method == "POST" and pad in ("/network-config/v1/site-add-devices", "/network-config/v1/device-groups-add-devices",
-                                    "/network-config/v1alpha1/persona-assignment/ACCESS_SWITCH"):
+    if method == "POST" and (pad in ("/network-config/v1/site-add-devices", "/network-config/v1/device-groups-add-devices")
+                             or pad.startswith(CFG + "/persona-assignment/")):
         b = body or {}
         serials = b.get("devices") or b.get("device-id") or []
-        for sw in SWITCHES + APS:
+        for sw in SWITCHES + GATEWAYS + APS:
             if sw["serialNumber"] in serials:
                 if pad.endswith("site-add-devices"):
                     site = next(x for x in SITES if x["scopeId"] == b["desScopeId"])
@@ -200,7 +200,7 @@ def api(method, pad, params=None, body=None):
                 elif pad.endswith("device-groups-add-devices"):
                     sw["deviceGroupName"] = next(x["scopeName"] for x in GROEPEN if x["scopeId"] == b["desScopeId"])
                 else:
-                    sw["deviceFunction"] = "ACCESS_SWITCH"
+                    sw["deviceFunction"] = pad.rsplit("/", 1)[1]
                 if sw.get("siteName") and sw.get("deviceFunction") and sw.get("deviceGroupName"):
                     sw["isProvisioned"] = "Yes"
         return Antwoord(200, {"items": [], "code": "OK", "status": "SUCCESS", "message": "Success."})

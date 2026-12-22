@@ -108,6 +108,22 @@ which profiles are assigned directly to the switch; a type it does not compare (
 listed under *Other profiles on the switch*, with the type and name as Central uses them. Check them in Central at the
 scope of the switch; that way nothing stays hidden.
 
+### Device function
+
+Changes the device function of switches, gateways or access points that are already in new Central, e.g. from Access
+Switch to Core Switch. Central's UI disables that button after onboarding; according to HPE it can be done via the API.
+
+1. Choose the type and tick the devices. The members of a stack are one row and go together.
+2. Choose the new device function and click **Make a plan (changes nothing)**.
+3. Check what is only set for the old function: profiles assigned on the device, its device group, site, site collection
+   and Global, and local objects on the device. Prepare that for the new function first.
+4. Click **Run** and type CHANGE. The toolkit then reads back what Central shows, and you can make a plan to set the
+   previous functions back.
+
+Note: the device may lose config that only exists for the old function, including VLANs and the management IP. HPE does
+not describe what happens to that config, and the toolkit has not been tested for this on a real Central. Start with a
+test device, in a maintenance window. Setting the previous function back does not guarantee that the config returns.
+
 ### GreenLake Onboarding
 
 Prepare new devices in one go. These are separate steps with waiting in between, through two APIs; the toolkit runs
@@ -380,7 +396,7 @@ Check in the dry run which VLANs and which switches are affected. Keep the log: 
 ## Safety
 
 - Everything that changes something in Central starts with a dry run or a plan. Only `--apply` on the command line or
-  **Really remove** in the web app writes.
+  a confirmed **Really remove** or **Run** in the web app writes.
 - Every change leaves a log (`.json`, with the tool's version number): as a download, and in the local app also in the
   working folder.
 - After a change the tool reads back and reports differences.

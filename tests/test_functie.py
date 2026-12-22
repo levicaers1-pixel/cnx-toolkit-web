@@ -1,0 +1,84 @@
+"""Device function wijzigen, tegen de nagemaakte Central."""
+import copy
+import json
+
+import nep_central
+import pytest
+from test_configapi import central, ophalen  # noqa: F401
+from test_web import server, vraag  # noqa: F401
+
+from cnx_api import functie, monitor
+
+
+@pytest.fixture(autouse=True)
+def eigen_toestellen(monkeypatch):
+    for naam in ("SWITCHES", "GATEWAYS", "APS"):
+        monkeypatch.setattr(nep_central, naam, copy.deepcopy(getattr(nep_central, naam)))
+    monkeypatch.setattr(functie, "slaap", lambda s: None)
+
+
+def posts(central):
+    return [(pad, b) for m, pad, p, b in central if m == "POST"]
+
+
+def test_toestellen_met_huidige_functie(central):
+    t = {x["serial"]: x for x in functie.toestellen()["items"]}
+    assert t["SG00TEST01"]["functie"] == "ACCESS_SWITCH" and t["SG00TEST02"]["functie"] == ""
+    assert t["GW0TEST01"]["soort"] == "GATEWAY"
+
+
+def test_plan_toont_wat_enkel_op_de_oude_functie_staat(central):
+    p = functie.plan([{"serial": "SG00TEST01", "functie": "CORE_SWITCH"}])
+    a = p["acties"][0]
+    weg = {(x["type"], x["scope"]) for x in a["weg"]}
+    assert ("system-info", "Global") in weg and ("local-management", "Toestel") in weg
+    assert not any(x["instantie"] == "ORG_Hostname" for x in a["weg"])      # geldt voor ALL
+    assert any(x["profiel"] == "Aliassen" and x["object"] == "sys_vlan_ipv4_120" for x in a["lokaal"])
+    assert posts(central) == []                                            # een plan wijzigt niets
+
+
+def test_plan_weigert_verkeerde_soort_en_slaat_gelijke_over(central):
+    p = functie.plan([{"serial": "SG00TEST01", "functie": "ACCESS_SWITCH"}, {"serial": "GW0TEST01", "functie": "CORE_SWITCH"},
+                      {"serial": "ONBEKEND1", "functie": "CORE_SWITCH"}, {"serial": "SG00TEST03", "functie": "ALL"}])
+    assert p["acties"] == [] and p["gelijk"] == 1 and len(p["geweigerd"]) == 3
+    with pytest.raises(monitor.Invoer):
+        functie.plan([])
+
+
+def test_uitvoeren_wijst_toe_en_leest_terug(central):
+    p = functie.plan([{"serial": "SG00TEST01", "functie": "CORE_SWITCH"}, {"serial": "SG00TEST02", "functie": "AGG_SWITCH"}])
+    res = functie.uitvoeren(p["acties"])
+    assert [r["resultaat"] for r in res] == ["ok", "ok"]
+    assert ("/network-config/v1alpha1/persona-assignment/CORE_SWITCH",
+            {"device-function": "CORE_SWITCH", "device-id": ["SG00TEST01"]}) in posts(central)
+
+
+def test_uitvoeren_hoogstens_50_per_keer_en_stack_blijft_samen(central):
+    acties = [{"serial": f"S{i:04}", "leden": [f"S{i:04}"], "nieuw": "CORE_SWITCH"} for i in range(49)]
+    acties.append({"serial": "STK1", "leden": ["STK1", "STK2"], "nieuw": "CORE_SWITCH"})
+    functie.uitvoeren(acties)
+    assert [len(b["device-id"]) for _pad, b in posts(central)] == [49, 2]
+
+
+def test_fout_van_central_en_functie_die_niet_wijzigt(central, monkeypatch):
+    acties = functie.plan([{"serial": "SG00TEST01", "functie": "CORE_SWITCH"}])["acties"]
+    echt = nep_central.api
+    antw = {"r": nep_central.Antwoord(412, {"message": "Precondition failed"})}
+    monkeypatch.setattr(functie.cx, "api", lambda m, *a, **k: antw["r"] if m == "POST" else echt(m, *a, **k))
+    assert "412" in functie.uitvoeren(acties)[0]["resultaat"]
+    antw["r"] = nep_central.Antwoord(200, {"message": "Success."})
+    assert "ACCESS_SWITCH" in functie.uitvoeren(acties)[0]["resultaat"]
+
+
+def test_via_de_server_en_plan_maar_een_keer(server, central):  # noqa: F811
+    info = ophalen(server, "functieplan", {"items": [{"serial": "SG00TEST01", "functie": "CORE_SWITCH"}]})
+    assert info["status"] == "klaar", info
+    pid = info["resultaat"]["id"]
+    info = ophalen(server, "functieuitvoeren", {"plan": pid})
+    assert info["status"] == "klaar" and info["resultaat"]["resultaten"][0]["resultaat"] == "ok"
+    assert vraag(server + "/api/web/ov/ophaal", {"soort": "functieuitvoeren", "opties": {"plan": pid}})[0] == 400
+
+
+def test_toestellenlijst_via_de_server(server, central):  # noqa: F811
+    st, b = vraag(server + "/api/web/functie/toestellen")
+    assert st == 200 and "SG00TEST01" in {x["serial"] for x in json.loads(b)["items"]}

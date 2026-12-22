@@ -2,6 +2,12 @@
 
 Versienummers volgen MAJOR.MINOR.PATCH.
 
+## 0.5.6 (2026-12-22)
+
+- Nieuw tabblad **Device function**: wijzig via de API de device function van switches, gateways en access points die al
+  in new Central staan. Het plan toont welke profielen en lokale objecten enkel voor de oude functie zijn ingesteld; na
+  het uitvoeren leest de toolkit terug en kan je een plan maken om terug te zetten. Nog niet getest op een echte Central.
+
 ## 0.5.5 (2026-12-17)
 
 - Geen *SyntaxError: Unexpected token '<'* meer. Krijgt de browser een HTML-foutpagina van de hosting (bv. Azure terwijl

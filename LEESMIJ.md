@@ -107,6 +107,22 @@ welke profielen rechtstreeks aan de switch toegewezen zijn; een type dat hij nie
 Classic), staat in de lijst *Andere profielen op de switch*, met het type en de naam zoals Central ze gebruikt. Kijk ze
 na in Central op de scope van de switch; zo blijft niets onzichtbaar.
 
+### Device function
+
+Wijzigt de device function van switches, gateways of access points die al in new Central staan, bv. van Access Switch
+naar Core Switch. In de UI van Central is die knop na het onboarden uitgeschakeld; via de API kan het volgens HPE wel.
+
+1. Kies de soort en vink de toestellen aan. De leden van een stack staan als een rij en gaan samen.
+2. Kies de nieuwe device function en klik op **Plan maken (wijzigt niets)**.
+3. Kijk na wat enkel voor de oude functie is ingesteld: profielen toegewezen op het toestel, zijn device group, site,
+   site collection en Global, en lokale objecten op het toestel. Zet dat eerst klaar voor de nieuwe functie.
+4. Klik op **Uitvoeren** en typ WIJZIGEN. De toolkit leest daarna terug wat Central toont, en je kan een plan maken om
+   de vorige functies terug te zetten.
+
+Let op: het toestel kan config verliezen die enkel voor de oude functie bestaat, ook VLAN's en het beheer-IP. HPE
+beschrijft niet wat er met die config gebeurt en de toolkit is hiervoor nog niet getest op een echte Central. Begin met
+een testtoestel, in een onderhoudsvenster. De vorige functie terugzetten garandeert niet dat de config terugkomt.
+
 ### GreenLake Onboarding
 
 Nieuwe toestellen in een keer klaarzetten. Dat zijn aparte stappen met wachttijd ertussen, via twee API's; de toolkit
@@ -379,7 +395,7 @@ Kijk in de proefrun welke VLAN's en welke switches geraakt worden. Bewaar het lo
 ## Veiligheid
 
 - Alles wat iets wijzigt in Central, begint met een proefrun of een plan. Enkel `--apply` op de commandolijn of
-  **Echt wissen** in de webapp schrijft.
+  een bevestigde **Echt wissen** of **Uitvoeren** in de webapp schrijft.
 - Elke wijziging laat een logboek achter (`.json`, met het versienummer van de tool): als download, en in de lokale
   app ook in de werkmap.
 - Na een wijziging leest de tool terug en meldt verschillen.

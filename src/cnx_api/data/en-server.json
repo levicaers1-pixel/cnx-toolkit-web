@@ -572,5 +572,11 @@
   "Test ook de redirect van het portal.": "Also test the portal redirect.",
   "Stappenplan voor new Central": "Step plan for new Central",
   "Profielen volgens de VSG. Eerst de voorbereiding (een keer), daarna per SSID. Kijk paden en velden na in je versie van new Central.": "Profiles according to the VSG. First the preparation (once), then per SSID. Check paths and fields in your version of new Central.",
-  "Voorbereiding (een keer)": "Preparation (once)"
+  "Voorbereiding (een keer)": "Preparation (once)",
+  "Kies eerst een of meer toestellen.": "Select one or more devices first.",
+  "Kies hoogstens {n} toestellen per plan.": "Select at most {n} devices per plan.",
+  "geen antwoord van Central ({fout})": "no answer from Central ({fout})",
+  "toestellen en scopes lezen": "reading devices and scopes",
+  "{naam}: AOS-S-switches ({f}) worden niet ondersteund": "{naam}: AOS-S switches ({f}) are not supported",
+  "{naam}: device function {f} past niet bij soort {s}": "{naam}: device function {f} does not match type {s}"
 }
