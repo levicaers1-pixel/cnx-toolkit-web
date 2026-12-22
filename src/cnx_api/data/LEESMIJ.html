@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CNX Toolkit 0.5.6</title><style>
+<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CNX Toolkit 0.5.7</title><style>
 :root{color-scheme:light;--paper:#f4f6f9;--panel:#fff;--panel2:#f8fafc;--ink:#122033;--ink2:#2b3a4f;--muted:#5f6c7f;--line:#e2e7ee;--accent:#2457d6;--soft:#eaf0fd}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#0e131a;--panel:#161d27;--panel2:#1a2230;--ink:#e7ecf3;--ink2:#c9d2df;--muted:#93a0b4;--line:#253042;--accent:#7aa2ff;--soft:#1c2943}}
 *{box-sizing:border-box}
@@ -18,7 +18,7 @@ code{font-family:"Cascadia Mono",Consolas,monospace;font-size:.88em;background:v
 pre{background:var(--panel2);border:1px solid var(--line);padding:14px 16px;border-radius:10px;overflow:auto}pre code{background:none;padding:0}
 @media (max-width:700px){main{margin:0;border-radius:0;padding:20px 16px}}
 </style></head>
-<body><main><div class="kop"><span class="logo" aria-hidden="true">CNX</span><div><strong>Handleiding</strong><div class="versie">CNX Toolkit, versie 0.5.6</div></div></div>
+<body><main><div class="kop"><span class="logo" aria-hidden="true">CNX</span><div><strong>Handleiding</strong><div class="versie">CNX Toolkit, versie 0.5.7</div></div></div>
 <h1 id="cnx-toolkit">CNX Toolkit</h1>
 <p>Hulpmiddelen om netwerktoestellen naar HPE Aruba Networking Central (new Central) te brengen en daar proper te
 houden: AOS-CX switches en Mobility Gateways onboarden, lokale overrides opkuisen, en de stap van AOS-8 naar AOS-10
@@ -195,7 +195,8 @@ na in Central op de scope van de switch; zo blijft niets onzichtbaar.</p>
 <p>Wijzigt de device function van switches, gateways of access points die al in new Central staan, bv. van Access Switch
 naar Core Switch. In de UI van Central is die knop na het onboarden uitgeschakeld; via de API kan het volgens HPE wel.</p>
 <ol>
-<li>Kies de soort en vink de toestellen aan. De leden van een stack staan als een rij en gaan samen.</li>
+<li>Kies de soort en vink de toestellen aan. Een stack staat als een rij: de toolkit stuurt
+   haar stack-ID, en de functie geldt voor alle leden.</li>
 <li>Kies de nieuwe device function en klik op <strong>Plan maken (wijzigt niets)</strong>.</li>
 <li>Kijk na wat enkel voor de oude functie is ingesteld: profielen toegewezen op het toestel, zijn device group, site,
    site collection en Global, en lokale objecten op het toestel. Zet dat eerst klaar voor de nieuwe functie.</li>

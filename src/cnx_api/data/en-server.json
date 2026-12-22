@@ -578,5 +578,6 @@
   "geen antwoord van Central ({fout})": "no answer from Central ({fout})",
   "toestellen en scopes lezen": "reading devices and scopes",
   "{naam}: AOS-S-switches ({f}) worden niet ondersteund": "{naam}: AOS-S switches ({f}) are not supported",
-  "{naam}: device function {f} past niet bij soort {s}": "{naam}: device function {f} does not match type {s}"
+  "{naam}: device function {f} past niet bij soort {s}": "{naam}: device function {f} does not match type {s}",
+  "{naam}: dit is een stack, maar Central geeft geen stack-ID": "{naam}: this is a stack, but Central gives no stack ID"
 }

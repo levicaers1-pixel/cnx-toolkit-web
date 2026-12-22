@@ -113,7 +113,8 @@ scope of the switch; that way nothing stays hidden.
 Changes the device function of switches, gateways or access points that are already in new Central, e.g. from Access
 Switch to Core Switch. Central's UI disables that button after onboarding; according to HPE it can be done via the API.
 
-1. Choose the type and tick the devices. The members of a stack are one row and go together.
+1. Choose the type and tick the devices. A stack is one row: the toolkit sends its
+   stack ID, and the function applies to all members.
 2. Choose the new device function and click **Make a plan (changes nothing)**.
 3. Check what is only set for the old function: profiles assigned on the device, its device group, site, site collection
    and Global, and local objects on the device. Prepare that for the new function first.

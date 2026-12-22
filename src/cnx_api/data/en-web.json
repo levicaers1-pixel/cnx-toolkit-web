@@ -665,7 +665,8 @@
   "Nieuwe device function": "New device function",
   "{0} gekozen": "{0} selected",
   "Niet in het plan": "Not in the plan",
-  "Er zit een stack in het plan: alle leden gaan samen in een aanvraag. Dat is nog niet bevestigd op een echte Central.": "The plan contains a stack: all members go together in one request. This has not been confirmed on a real Central yet.",
   "{0} toestellen klaar om te wijzigen.": "{0} devices ready to change.",
-  "De rechterkolom toont wat in Central enkel voor de oude functie is ingesteld: op het toestel, zijn device group, site, site collection en Global. Zet dat eerst ook klaar voor de nieuwe functie. De toolkit leest niet elk soort lokaal profiel; interfaces per poort bijvoorbeeld niet.": "The right column shows what is only set for the old function in Central: on the device, its device group, site, site collection and Global. Prepare that for the new function first. The toolkit does not read every kind of local profile; per-port interfaces for example are not read."
+  "De rechterkolom toont wat in Central enkel voor de oude functie is ingesteld: op het toestel, zijn device group, site, site collection en Global. Zet dat eerst ook klaar voor de nieuwe functie. De toolkit leest niet elk soort lokaal profiel; interfaces per poort bijvoorbeeld niet.": "The right column shows what is only set for the old function in Central: on the device, its device group, site, site collection and Global. Prepare that for the new function first. The toolkit does not read every kind of local profile; per-port interfaces for example are not read.",
+  "Er zit een stack in het plan: ze gaat met haar stack-ID, en de nieuwe functie geldt voor alle leden samen.": "The plan contains a stack: it goes with its stack ID, and the new function applies to all members together.",
+  "Stack-ID: ": "Stack ID: "
 }

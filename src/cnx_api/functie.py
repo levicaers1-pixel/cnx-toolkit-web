@@ -2,7 +2,8 @@
 
   GET  /network-monitoring/v1/device-inventory                       toestellen met hun huidige device function
   GET  /network-config/v1alpha1/config-assignments?scope-id=..       profielen per scope en device function
-  POST /network-config/v1alpha1/persona-assignment/{device-function} {"device-function", "device-id": [serial]}, 50 per keer
+  POST /network-config/v1alpha1/persona-assignment/{device-function} {"device-function", "device-id": [serial of stack-ID]}, 50 per keer
+  GET  /network-monitoring/v1/switches                               de stack-ID van een stack
 
 Volgens developer.arubanetworks.com/new-central-config (december 2026). In de UI van Central is de knop na het
 onboarden uitgeschakeld; volgens HPE kan het daarna via deze API. De referentie zegt niet wat er met de bestaande
@@ -37,19 +38,42 @@ def _code(tekst):
 
 
 def _inventaris():
-    """Een rij per scope: de leden van een stack delen hun scope en krijgen samen dezelfde functie."""
-    per_scope = {}
-    for d in monitor.alles_next(MON + "/device-inventory", {"limit": 1000})["items"]:
-        if not isinstance(d, dict) or not d.get("serialNumber") or str(d.get("deviceType") or "").upper() not in SOORT:
-            continue
-        serial, ruw = str(d["serialNumber"]), str(d.get("deviceFunction") or "")
-        x = per_scope.setdefault(str(d.get("scopeId") or "") or "serial:" + serial, {
+    """Een rij per toestel of stack. De inventaris kent enkel serienummers; persona-assignment verwacht voor een stack
+    de stack-ID ("Device info not found for serial/stack ID" bij het serienummer van een lid). Die staat in de
+    monitoring, bij de conductor."""
+    inv = [d for d in monitor.alles_next(MON + "/device-inventory", {"limit": 1000})["items"]
+           if isinstance(d, dict) and d.get("serialNumber") and str(d.get("deviceType") or "").upper() in SOORT]
+    try:
+        mon = {str(m["serialNumber"]): m for m in monitor.lijst("switches")["items"] if isinstance(m, dict) and m.get("serialNumber")}
+    except ApiFout:
+        mon = {}
+    stack_van, is_stack, per_scope = {}, set(), {}
+    for d in inv:
+        serial, m = str(d["serialNumber"]), mon.get(str(d["serialNumber"]), {})
+        sid = str(m.get("stackId") or d.get("stackId") or "")
+        for k in ("serial:" + serial, "scope:" + str(d.get("scopeId") or "")):
+            if k == "scope:":
+                continue
+            if sid:
+                stack_van.setdefault(k, sid)
+            if sid or "stack" in (str(m.get("deployment") or "").lower(), str(d.get("deployment") or "").lower()):
+                is_stack.add(k)
+    for d in sorted(inv, key=lambda d: str(d["serialNumber"]) not in mon):      # de conductor eerst: die bepaalt naam en functie
+        serial, ruw, scope = str(d["serialNumber"]), str(d.get("deviceFunction") or ""), str(d.get("scopeId") or "")
+        sleutels = ("serial:" + serial, "scope:" + scope)
+        sid = next((stack_van[k] for k in sleutels if k in stack_van), "")
+        x = per_scope.setdefault("stack:" + sid if sid else sleutels[1] if scope else sleutels[0], {
             "serial": serial, "leden": [], "naam": str(d.get("deviceName") or serial), "soort": SOORT[str(d["deviceType"]).upper()],
             "model": str(d.get("model") or ""), "site": str(d.get("siteName") or ""), "groep": str(d.get("deviceGroupName") or ""),
-            "scope": str(d.get("scopeId") or ""), "functie": _code(ruw), "functie_ruw": "" if ruw == "-" else ruw,
-            "status": str(d.get("status") or "")})
+            "scope": scope, "functie": _code(ruw), "functie_ruw": "" if ruw == "-" else ruw,
+            "status": str(d.get("status") or ""), "stack": any(k in is_stack for k in sleutels), "stack_id": sid})
         x["leden"].append(serial)
+        x["stack"] = x["stack"] or len(x["leden"]) > 1
     return sorted(per_scope.values(), key=lambda x: x["naam"].lower())
+
+
+def _op_serial(lijst):
+    return {s: x for x in lijst for s in x["leden"]}
 
 
 def toestellen():
@@ -102,7 +126,7 @@ def plan(items, voortgang=lambda *a: None):
     if len(gevraagd) > MAX_TOESTELLEN:
         raise Invoer(_("Kies hoogstens {n} toestellen per plan.", n=MAX_TOESTELLEN))
     voortgang(0, len(gevraagd) + 1, _("toestellen en scopes lezen"))
-    inv = {x["serial"]: x for x in _inventaris()}
+    inv = _op_serial(_inventaris())
     per_type = {}
     for s in configapi.scopes():
         per_type.setdefault(s["type"], {})[s["naam"]] = s
@@ -119,6 +143,8 @@ def plan(items, voortgang=lambda *a: None):
             geweigerd.append(_("{naam}: AOS-S-switches ({f}) worden niet ondersteund", naam=d["naam"], f=d["functie_ruw"]))
         elif d["functie"] == nieuw:
             gelijk += 1
+        elif d["stack"] and not d["stack_id"]:
+            geweigerd.append(_("{naam}: dit is een stack, maar Central geeft geen stack-ID", naam=d["naam"]))
         else:
             weg, lokaal, fouten = _gevolgen(d, nieuw, per_type, toe_cache, obj_cache) if d["functie"] else ([], [], [])
             acties.append(dict(d, nieuw=nieuw, weg=weg, lokaal=lokaal, fouten=fouten))
@@ -126,35 +152,58 @@ def plan(items, voortgang=lambda *a: None):
     return {"acties": acties, "geweigerd": geweigerd, "gelijk": gelijk}
 
 
+def _post(f, body):
+    """(gelukt, geweigerd, tekst). Geweigerd: Central gaf 400 of 404, dus een andere vorm proberen kan geen kwaad."""
+    try:
+        r = cx.api("POST", f"{CFG}/persona-assignment/{f}", None, dict({"device-function": f}, **body))
+    except Exception as e:  # noqa: BLE001  (geen antwoord: het teruglezen toont wat Central deed)
+        return False, False, _("geen antwoord van Central ({fout})", fout=type(e).__name__)
+    if r.status_code < 300:
+        return True, False, "ok"
+    return False, r.status_code in (400, 404), _("fout {code}: {melding}", code=r.status_code, melding=_melding(r))
+
+
+def _stack_toewijzen(f, stack_id):
+    """Een stack gaat met haar stack-ID: eerst in device-id, en als Central dat weigert in device-id-list-v2."""
+    fouten = []
+    for body in ({"device-id": [stack_id]},
+                 {"device-id-list-v2": [{"deployment-type": "DEPLOYMENT_TYPE_STACK", "device-id-v2": stack_id}]}):
+        gelukt, geweigerd, t = _post(f, body)
+        if gelukt:
+            return t
+        if t not in fouten:
+            fouten.append(t)
+        if not geweigerd:
+            break
+    return "; ".join(fouten)
+
+
 def uitvoeren(acties, voortgang=lambda *a: None):
-    """Wijst de nieuwe functie toe, hoogstens 50 serienummers per aanvraag, en leest daarna de inventaris terug."""
+    """Wijst de nieuwe functie toe en leest daarna de inventaris terug. Losse toestellen gaan per 50; weigert Central zo
+    een groep, dan een voor een, zodat een onbekend toestel de andere niet tegenhoudt. Stacks gaan apart."""
     totaal, gedaan = len(acties) + 1, 0
     uit = [dict(a, resultaat="") for a in acties]
     per = {}
     for a in uit:
-        per.setdefault(a["nieuw"], []).append(a)
+        if not a.get("stack"):
+            per.setdefault(a["nieuw"], []).append(a)
     for f, lijst in per.items():
-        delen, vol = [[]], 0
-        for a in lijst:                                       # de leden van een stack blijven samen
-            if vol and vol + len(a["leden"]) > PER_KEER:
-                delen.append([])
-                vol = 0
-            delen[-1].append(a)
-            vol += len(a["leden"])
-        for deel in delen:
+        for i in range(0, len(lijst), PER_KEER):
+            deel = lijst[i:i + PER_KEER]
             voortgang(gedaan, totaal, _("device function {f} toewijzen", f=f))
-            try:
-                r = cx.api("POST", f"{CFG}/persona-assignment/{f}", None, {"device-function": f, "device-id": [s for a in deel for s in a["leden"]]})
-                t = "ok" if r.status_code < 300 else _("fout {code}: {melding}", code=r.status_code, melding=_melding(r))
-            except Exception as e:  # noqa: BLE001  (geen antwoord: het teruglezen toont wat Central deed)
-                t = _("geen antwoord van Central ({fout})", fout=type(e).__name__)
+            _gelukt, geweigerd, t = _post(f, {"device-id": [a["serial"] for a in deel]})
             for a in deel:
-                a["resultaat"] = t
+                a["resultaat"] = _post(f, {"device-id": [a["serial"]]})[2] if geweigerd and len(deel) > 1 else t
             gedaan += len(deel)
+    for a in uit:
+        if a.get("stack"):
+            voortgang(gedaan, totaal, _("device function {f} toewijzen", f=a["nieuw"]))
+            a["resultaat"] = _stack_toewijzen(a["nieuw"], a["stack_id"])
+            gedaan += 1
     for poging in range(NAKIJKEN):
         voortgang(gedaan, totaal, _("nakijken in Central"))
         try:
-            nu = {x["serial"]: x for x in _inventaris()}
+            nu = _op_serial(_inventaris())
         except Exception:  # noqa: BLE001  (de wijziging is al verstuurd: het resultaat mag niet verloren gaan)
             nu = None
         if nu is not None:

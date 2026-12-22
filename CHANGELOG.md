@@ -2,6 +2,13 @@
 
 Versienummers volgen MAJOR.MINOR.PATCH.
 
+## 0.5.7 (2026-12-22)
+
+- **Device function** werkt nu ook voor een VSF-stack. De toolkit stuurt de stack-ID in plaats van de serienummers van
+  de leden, die Central weigerde met *Device info not found for serial/stack ID*.
+- Weigert Central een groep toestellen, dan probeert de toolkit ze een voor een: een onbekend toestel houdt de andere
+  niet meer tegen.
+
 ## 0.5.6 (2026-12-22)
 
 - Nieuw tabblad **Device function**: wijzig via de API de device function van switches, gateways en access points die al

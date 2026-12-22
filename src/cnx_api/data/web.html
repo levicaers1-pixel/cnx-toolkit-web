@@ -1170,7 +1170,7 @@ function fnTabelPlan(p) {
   return el("div", { class: "tabelbox", style: "max-height:420px;margin-top:12px" }, el("table", {},
     el("thead", {}, el("tr", {}, ["Toestel", "Device function", "Enkel ingesteld voor de oude functie"].map(x => el("th", {}, x)))),
     el("tbody", {}, p.acties.map(a => el("tr", {},
-      el("td", {}, el("div", {}, a.naam), el("div", { class: "hint mono" }, a.leden.join(", ")), a.leden.length > 1 ? el("span", { class: "pill warn" }, "stack") : ""),
+      el("td", {}, el("div", {}, a.naam), el("div", { class: "hint mono" }, a.leden.join(", ")), a.stack ? el("span", { class: "pill warn", title: "Stack-ID: " + a.stack_id }, "stack") : ""),
       el("td", {}, el("span", { class: "muted" }, fnNaam(a.functie || a.functie_ruw)), " → ", el("strong", {}, fnNaam(a.nieuw))),
       el("td", { style: "white-space:normal" },
         lijst(t("{0} profielen toegewezen", a.weg.length), a.weg.map(x => x.type + " " + x.instantie + " (" + vt(x.scope) + ")")),
@@ -1209,7 +1209,7 @@ function renderFn() {
     alles.checked = z.length > 0 && z.every(x => FN.sel.has(x.serial));
     tbody.replaceChildren(...z.map(x => el("tr", {},
       el("td", {}, el("input", { type: "checkbox", checked: FN.sel.has(x.serial), disabled: vast || null, "aria-label": t("Kiezen: {0}", x.naam), onchange: e => zet([x], e.target.checked) })),
-      el("td", {}, x.naam, x.leden.length > 1 ? " " : "", x.leden.length > 1 ? el("span", { class: "pill neu" }, "stack") : ""), el("td", { class: "mono" }, x.serial), el("td", {}, x.model),
+      el("td", {}, x.naam, x.stack ? " " : "", x.stack ? el("span", { class: "pill neu" }, "stack") : ""), el("td", { class: "mono" }, x.serial), el("td", {}, x.model),
       el("td", {}, x.site || "-"), el("td", {}, x.groep || "-"), el("td", {}, fnNaam(x.functie || x.functie_ruw)))));
   };
   vul();
@@ -1240,7 +1240,7 @@ function renderFn() {
     if (p.acties.length) k.append(
       el("p", { class: "hint" }, "De rechterkolom toont wat in Central enkel voor de oude functie is ingesteld: op het toestel, zijn device group, site, site collection en Global. Zet dat eerst ook klaar voor de nieuwe functie. De toolkit leest niet elk soort lokaal profiel; interfaces per poort bijvoorbeeld niet."),
       fnTabelPlan(p),
-      p.acties.some(a => a.leden.length > 1) ? el("div", { class: "banner warn", style: "margin-top:12px" }, "Er zit een stack in het plan: alle leden gaan samen in een aanvraag. Dat is nog niet bevestigd op een echte Central.") : "",
+      p.acties.some(a => a.stack) ? el("div", { class: "banner warn", style: "margin-top:12px" }, "Er zit een stack in het plan: ze gaat met haar stack-ID, en de nieuwe functie geldt voor alle leden samen.") : "",
       el("div", { class: "banner bad", style: "margin-top:12px" }, el("span", {}, t("{0} toestellen klaar om te wijzigen.", p.acties.length)),
         el("button", { class: "btn danger", disabled: vast || null, onclick: fnUitvoeren }, t("Uitvoeren ({0})", p.acties.length))));
     delen.push(k);

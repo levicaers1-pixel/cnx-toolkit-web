@@ -112,7 +112,8 @@ na in Central op de scope van de switch; zo blijft niets onzichtbaar.
 Wijzigt de device function van switches, gateways of access points die al in new Central staan, bv. van Access Switch
 naar Core Switch. In de UI van Central is die knop na het onboarden uitgeschakeld; via de API kan het volgens HPE wel.
 
-1. Kies de soort en vink de toestellen aan. De leden van een stack staan als een rij en gaan samen.
+1. Kies de soort en vink de toestellen aan. Een stack staat als een rij: de toolkit stuurt
+   haar stack-ID, en de functie geldt voor alle leden.
 2. Kies de nieuwe device function en klik op **Plan maken (wijzigt niets)**.
 3. Kijk na wat enkel voor de oude functie is ingesteld: profielen toegewezen op het toestel, zijn device group, site,
    site collection en Global, en lokale objecten op het toestel. Zet dat eerst klaar voor de nieuwe functie.

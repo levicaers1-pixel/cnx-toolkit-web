@@ -191,7 +191,13 @@ def api(method, pad, params=None, body=None):
     if method == "POST" and (pad in ("/network-config/v1/site-add-devices", "/network-config/v1/device-groups-add-devices")
                              or pad.startswith(CFG + "/persona-assignment/")):
         b = body or {}
-        serials = b.get("devices") or b.get("device-id") or []
+        serials = b.get("devices") or b.get("device-id") or [x["device-id-v2"] for x in b.get("device-id-list-v2") or []]
+        if "/persona-assignment/" in pad:                 # een stack enkel met haar stack-ID, zoals de echte Central
+            kent = {s.get("stackId") or s["serialNumber"]: s["serialNumber"] for s in SWITCHES + GATEWAYS + APS}
+            for s in serials:
+                if s not in kent:
+                    return Antwoord(400, {"message": f"Device info not found for serial/stack ID: {s}"})
+            serials = [kent[s] for s in serials]
         for sw in SWITCHES + GATEWAYS + APS:
             if sw["serialNumber"] in serials:
                 if pad.endswith("site-add-devices"):

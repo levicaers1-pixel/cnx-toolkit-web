@@ -53,11 +53,49 @@ def test_uitvoeren_wijst_toe_en_leest_terug(central):
             {"device-function": "CORE_SWITCH", "device-id": ["SG00TEST01"]}) in posts(central)
 
 
-def test_uitvoeren_hoogstens_50_per_keer_en_stack_blijft_samen(central):
-    acties = [{"serial": f"S{i:04}", "leden": [f"S{i:04}"], "nieuw": "CORE_SWITCH"} for i in range(49)]
-    acties.append({"serial": "STK1", "leden": ["STK1", "STK2"], "nieuw": "CORE_SWITCH"})
-    functie.uitvoeren(acties)
-    assert [len(b["device-id"]) for _pad, b in posts(central)] == [49, 2]
+def test_uitvoeren_hoogstens_50_per_keer(central, monkeypatch):
+    monkeypatch.setattr(nep_central, "SWITCHES", [{"serialNumber": f"S{i:04}"} for i in range(60)])
+    functie.uitvoeren([{"serial": f"S{i:04}", "leden": [f"S{i:04}"], "nieuw": "CORE_SWITCH"} for i in range(60)])
+    assert [len(b["device-id"]) for _pad, b in posts(central)] == [50, 10]
+
+
+def test_een_onbekend_toestel_houdt_de_andere_niet_tegen(central):
+    acties = functie.plan([{"serial": "SG00TEST01", "functie": "CORE_SWITCH"}])["acties"]
+    acties.append({"serial": "WEG1", "leden": ["WEG1"], "nieuw": "CORE_SWITCH"})
+    res = functie.uitvoeren(acties)
+    assert res[0]["resultaat"] == "ok" and "Device info not found" in res[1]["resultaat"]
+
+
+def met_tweede_lid():
+    """Een stacklid staat in de inventaris met dezelfde scope, maar zonder stack-ID."""
+    lid = dict(nep_central.SWITCHES[2], serialNumber="SG00TEST04", deviceName="AAA-LID", deviceFunction="-")
+    lid.pop("stackId")
+    lid.pop("deployment")
+    nep_central.SWITCHES.append(lid)
+
+
+def test_stack_gaat_met_haar_stack_id(central):
+    met_tweede_lid()
+    x = next(x for x in functie.toestellen()["items"] if x["stack"])
+    assert x["stack_id"] == "STACK01" and sorted(x["leden"]) == ["SG00TEST03", "SG00TEST04"]
+    p = functie.plan([{"serial": "SG00TEST04", "functie": "AGG_SWITCH"}])          # elk lid leidt naar de stack
+    assert functie.uitvoeren(p["acties"])[0]["resultaat"] == "ok"
+    assert [b for _pad, b in posts(central)] == [{"device-function": "AGG_SWITCH", "device-id": ["STACK01"]}]
+
+
+def test_stack_via_v2_als_central_device_id_weigert(central, monkeypatch):
+    acties = functie.plan([{"serial": "SG00TEST03", "functie": "AGG_SWITCH"}])["acties"]
+    echt = nep_central.api
+    monkeypatch.setattr(functie.cx, "api", lambda m, pad, p=None, b=None: nep_central.Antwoord(400, {"message": "nee"})
+                        if m == "POST" and "device-id" in b else echt(m, pad, p, b))
+    assert functie.uitvoeren(acties)[0]["resultaat"] == "ok"
+    assert posts(central)[-1][1]["device-id-list-v2"] == [{"deployment-type": "DEPLOYMENT_TYPE_STACK", "device-id-v2": "STACK01"}]
+
+
+def test_stack_zonder_stack_id_komt_niet_in_het_plan(central):
+    nep_central.SWITCHES[2].pop("stackId")
+    p = functie.plan([{"serial": "SG00TEST03", "functie": "AGG_SWITCH"}])
+    assert p["acties"] == [] and "stack-ID" in p["geweigerd"][0]
 
 
 def test_fout_van_central_en_functie_die_niet_wijzigt(central, monkeypatch):
